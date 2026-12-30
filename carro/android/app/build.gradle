@@ -1,0 +1,59 @@
+apply plugin: 'com.android.application'
+
+// A chave que assina os apps fica fora do projeto. Um APK só atualiza o app instalado se for assinado com a mesma chave.
+def chave = new Properties()
+file("${System.getProperty('user.home')}/chave-dos-apps/chave.properties").withInputStream { chave.load(it) }
+
+android {
+    namespace = "app.fmaker.carro"
+    compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures {
+        buildConfig = true
+    }
+    defaultConfig {
+        applicationId "app.fmaker.carro"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // precisa crescer a cada APK para o Android aceitar a atualização: ano, mês, dia e hora
+        versionCode new Date().format('yyMMddHH') as int
+        versionName "1.0"
+        aaptOptions {
+            // o que não entra no APK (padrão do Capacitor)
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            storeFile file("${System.getProperty('user.home')}/chave-dos-apps/${chave.arquivo}")
+            storePassword chave.senha
+            keyAlias chave.nome
+            keyPassword chave.senha
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+}
+
+repositories {
+    flatDir {
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    // a tela do carro, pelo Android Auto
+    implementation "androidx.car.app:app:$carAppVersion"
+    implementation "androidx.car.app:app-projected:$carAppVersion"
+    implementation project(':capacitor-android')
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'

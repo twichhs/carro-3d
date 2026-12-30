@@ -1,0 +1,15 @@
+# dependências e arquivos gerados
+node_modules/
+dist/
+*.tsbuildinfo
+__pycache__/
+
+# APKs prontos
+/apks/
+*.apk
+
+# chaves de assinatura do Android
+*.keystore
+*.jks
+key.properties
+chave.properties

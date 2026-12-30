@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fundo">#0b0d10</color>
+
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="colorAccent">#2563eb</item>
+    </style>
+
+    <!-- O Capacitor procura por este nome -->
+    <style name="AppTheme.NoActionBar" parent="AppTheme" />
+
+    <!-- Abertura: o desenho do ícone no fundo do app, sem clarão branco -->
+    <style name="AppTheme.Abertura" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/fundo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_seta</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+
+    <!-- A janela que ocupa a tela do carro inteira -->
+    <style name="TelaDoCarro" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

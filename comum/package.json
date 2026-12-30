@@ -1,0 +1,16 @@
+{
+  "name": "comum",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Peças usadas por todos os apps: datas, dinheiro, armazenamento e componentes de tela.",
+  "exports": { "./*": "./src/*" },
+  "peerDependencies": {
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

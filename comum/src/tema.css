@@ -1,0 +1,317 @@
+/*
+ * O visual dos apps do Leo, vindo do Life Hub: escuro, letra Inter, cantos redondos e azul.
+ * Os painéis são de vidro. Eles deixam passar a luz que fica no fundo da página (.luz),
+ * e é essa luz que muda de cor conforme o assunto.
+ */
+@source './';
+
+:root {
+  --fundo: #0b0d10;
+  --folha: #14171d;
+  --tinta: #eef0f3;
+  --tinta-2: #b1b8c3;
+  --tinta-3: #8b93a0;
+  --linha: rgb(255 255 255 / 0.08);
+  --linha-forte: rgb(255 255 255 / 0.15);
+  --realce: rgb(255 255 255 / 0.06);
+  --realce-2: rgb(255 255 255 / 0.13);
+  --azul: #6da1fb;
+  --azul-forte: #2563eb;
+  --verde: #3ccf7e;
+  --vermelha: #f5706d;
+  --ambar: #f5b324;
+  --barra: #3987e5;
+  --vidro-cima: rgb(255 255 255 / 0.07);
+  --vidro-baixo: rgb(255 255 255 / 0.032);
+  --reflexo: rgb(255 255 255 / 0.1);
+  --vidro-fosco: 78%;
+  --sombra: rgb(0 0 0 / 0.55);
+  --forca-da-luz: 24%;
+  color-scheme: dark;
+}
+:root[data-tema='claro'] {
+  --fundo: #eef1f6;
+  --folha: #ffffff;
+  --tinta: #11151b;
+  --tinta-2: #454d59;
+  --tinta-3: #5d6572;
+  --linha: rgb(15 23 42 / 0.09);
+  --linha-forte: rgb(15 23 42 / 0.17);
+  --realce: rgb(15 23 42 / 0.05);
+  --realce-2: rgb(15 23 42 / 0.1);
+  --azul: #1d56d3;
+  --azul-forte: #2563eb;
+  --verde: #0f7538;
+  --vermelha: #b91c1c;
+  --ambar: #8f4e00;
+  --barra: #2f6fd6;
+  --vidro-cima: rgb(255 255 255 / 0.88);
+  --vidro-baixo: rgb(255 255 255 / 0.66);
+  --reflexo: rgb(255 255 255 / 0.9);
+  --vidro-fosco: 96%;
+  --sombra: rgb(15 23 42 / 0.16);
+  --forca-da-luz: 20%;
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --color-fundo: var(--fundo);
+  --color-folha: var(--folha);
+  --color-tinta: var(--tinta);
+  --color-tinta-2: var(--tinta-2);
+  --color-tinta-3: var(--tinta-3);
+  --color-linha: var(--linha);
+  --color-linha-forte: var(--linha-forte);
+  --color-realce: var(--realce);
+  --color-realce-2: var(--realce-2);
+  --color-azul: var(--azul);
+  --color-azul-forte: var(--azul-forte);
+  --color-verde: var(--verde);
+  --color-vermelha: var(--vermelha);
+  --color-ambar: var(--ambar);
+  --color-barra: var(--barra);
+}
+
+@layer base {
+  html {
+    background: var(--fundo);
+    -webkit-text-size-adjust: 100%;
+  }
+  /* sem espaço, quem cede é o texto, nunca o símbolo */
+  .lucide {
+    flex-shrink: 0;
+  }
+  /* o body não pode ter fundo: ele taparia a luz */
+  body {
+    margin: 0;
+    color: var(--tinta);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+    font-size: 15px;
+    line-height: 22px;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+}
+
+/* ---------- a luz atrás do vidro ---------- */
+
+@property --luz {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #2563eb;
+}
+.luz {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 100lvh;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 46% at 88% -6%, color-mix(in oklab, var(--luz) var(--forca-da-luz), transparent), transparent 72%),
+    radial-gradient(90% 38% at -14% 44%, color-mix(in oklab, var(--luz) calc(var(--forca-da-luz) / 2), transparent), transparent 74%),
+    radial-gradient(90% 40% at 112% 92%, color-mix(in oklab, var(--azul-forte) calc(var(--forca-da-luz) / 2), transparent), transparent 74%);
+}
+
+@layer components {
+  /* Painel de vidro. Com --brilho, o canto de cima pega aquela cor, como nos cartões do Life Hub. */
+  .vidro {
+    border: 1px solid var(--linha);
+    border-radius: 22px;
+    background:
+      radial-gradient(100% 150px at 100% 0, color-mix(in oklab, var(--brilho, transparent) 22%, transparent), transparent),
+      linear-gradient(var(--vidro-cima), var(--vidro-baixo));
+    box-shadow:
+      inset 0 1px 0 var(--reflexo),
+      0 14px 30px -22px var(--sombra);
+  }
+  /* O que ainda não vale, como um gasto planejado: sem o vidro, só o contorno pontilhado e a luz do fundo atravessando */
+  .fantasma {
+    border: 2px dotted color-mix(in srgb, var(--tinta) 36%, transparent);
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--tinta) 2%, transparent);
+    color: var(--tinta-2);
+  }
+  /* dentro de um painel ele é um vão no vidro, à espera de ser preenchido */
+  .vidro .fantasma {
+    background: color-mix(in srgb, var(--fundo) 45%, transparent);
+  }
+  /* Vidro fosco, só para o que passa por cima de outras coisas: desfocar pesa no celular */
+  .vidro-fosco {
+    border: 1px solid var(--linha-forte);
+    background:
+      linear-gradient(var(--vidro-cima), transparent 60%),
+      color-mix(in srgb, var(--folha) var(--vidro-fosco), transparent);
+    backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow:
+      inset 0 1px 0 var(--reflexo),
+      0 18px 44px -14px var(--sombra);
+  }
+  .cabecalho {
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 1px solid var(--linha);
+    background: color-mix(in srgb, var(--fundo) 72%, transparent);
+    backdrop-filter: blur(18px);
+  }
+  /* embaixo da barra flutuante a página some aos poucos, para o texto que passa ali não brigar com ela */
+  .nevoa {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    height: calc(104px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--fundo) 72%);
+    pointer-events: none;
+  }
+  .titulo-pagina {
+    /* em telas estreitas encolhe um pouco, para "Dezembro de 2026" caber numa linha ao lado das setas */
+    font-size: clamp(22px, 6.5vw, 26px);
+    line-height: 32px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .titulo {
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  .numero {
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+  }
+  .botao-aceso {
+    background: var(--azul-forte);
+    color: #fff;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      0 8px 22px -8px color-mix(in srgb, var(--azul-forte) 80%, transparent);
+  }
+}
+
+/* No alto da página o cabeçalho some na luz. O vidro aparece quando algo passa por baixo dele. */
+@supports (animation-timeline: scroll()) {
+  .cabecalho {
+    border-color: transparent;
+    background: transparent;
+    backdrop-filter: none;
+    animation: assentar linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 40px;
+  }
+  @keyframes assentar {
+    from {
+      backdrop-filter: blur(0);
+    }
+    to {
+      border-color: var(--linha);
+      background: color-mix(in srgb, var(--fundo) 72%, transparent);
+      backdrop-filter: blur(18px);
+    }
+  }
+}
+
+.sem-barra {
+  scrollbar-width: none;
+}
+.sem-barra::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- folhas, menu e avisos ---------- */
+
+.folha-fundo {
+  background: rgb(0 0 0 / 0.58);
+}
+/* fim da folha: o conteúdo some por trás dos botões */
+.folha-acoes {
+  background: linear-gradient(transparent, var(--folha) 18px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .luz {
+    transition: --luz 700ms ease;
+  }
+  .surgir {
+    animation: surgir 160ms ease-out;
+  }
+  .folha {
+    animation: subir 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .folha-fundo {
+    animation: surgir 200ms ease-out;
+  }
+  .menu {
+    transform-origin: calc(100% - 36px) 100%;
+    animation: abrir 190ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .aviso {
+    animation: subir-pouco 180ms ease-out;
+  }
+  @keyframes surgir {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes subir {
+    from {
+      transform: translateY(60%);
+    }
+  }
+  @keyframes abrir {
+    from {
+      opacity: 0;
+      transform: scale(0.86);
+    }
+  }
+  @keyframes subir-pouco {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
+
+/* ---------- controle deslizante ---------- */
+
+.deslizante {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  background: transparent;
+}
+.deslizante::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--azul-forte) var(--cheio), var(--realce-2) var(--cheio));
+}
+.deslizante::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 2px 8px rgb(0 0 0 / 0.4),
+    0 0 0 1px rgb(15 23 42 / 0.12);
+}
+.deslizante::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--azul-forte) var(--cheio), var(--realce-2) var(--cheio));
+}
+.deslizante::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+}

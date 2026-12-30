@@ -1,0 +1,13 @@
+{
+  "name": "carro-3d",
+  "private": true,
+  "type": "module",
+  "workspaces": ["comum", "carro"],
+  "scripts": {
+    "carro": "npm run dev -w carro",
+    "carro-celular": "npm run celular -w carro",
+    "carro-apk": "npm run apk -w carro",
+    "carro-instalar": "npm run instalar -w carro",
+    "test": "npm test -w carro"
+  }
+}

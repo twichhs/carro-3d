@@ -1,0 +1,2 @@
+/** A ordem em que tudo é pintado. O chão não usa profundidade: quem vem depois cobre quem veio antes. */
+export const ORDEM = { contorno: 2, rua: 3, avenida: 3.5, tinta: 5, rota: 7, sombraCarro: 8, buraco: 8.5, tunel: 9, predios: 9.5, viaduto: 10, viadutoAcima: 10.5, tintaAlta: 11, rotaAlta: 12, sombraNoAlto: 12.5, rotaEscondida: 13.5, placas: 14, carro: 16, nomes: 21, aviso: 22, mapa: 30 } as const;

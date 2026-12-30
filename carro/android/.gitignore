@@ -1,0 +1,17 @@
+# Saídas da compilação
+.gradle/
+.kotlin/
+build/
+*.apk
+*.aab
+
+# Caminho do SDK nesta máquina e ajustes do Android Studio
+local.properties
+.idea/
+*.iml
+captures/
+
+# Copiado ou gerado pelo "npx cap sync"
+capacitor-cordova-android-plugins/
+app/src/main/assets/
+app/src/main/res/xml/config.xml

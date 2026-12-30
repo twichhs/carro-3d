@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Só na versão de teste: um Android Auto de mentira, para ver a tela do carro sem carro. Não vai no APK. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application>
+        <service
+            android:name=".CarroDeMentira"
+            android:exported="true"
+            android:foregroundServiceType="specialUse"
+            android:process=":carro" />
+    </application>
+</manifest>

@@ -1,0 +1,13 @@
+{
+  "appId": "app.fmaker.carro",
+  "appName": "Carro 3D",
+  "webDir": "dist",
+  "backgroundColor": "#0b0d10",
+  "loggingBehavior": "debug",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
