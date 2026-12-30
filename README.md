@@ -23,9 +23,9 @@
 
 Navegação 3D para a Grande São Paulo, no celular e na tela do carro pelo Android Auto. Mapa, rotas, busca e radares ficam no aparelho: **funciona sem internet**.
 
-[![Demonstração do Carro 3D](docs/demo.gif)](docs/demo.mp4)
+[![Demonstração do Carro 3D](docs/demo.gif)](https://cdn.jsdelivr.net/gh/twichhs/carro-3d@main/docs/demo.mp4)
 
-▶️ [Ver o vídeo completo (50 segundos)](docs/demo.mp4)
+▶️ [Ver o vídeo completo (50 segundos)](https://cdn.jsdelivr.net/gh/twichhs/carro-3d@main/docs/demo.mp4)
 
 ## O que ele faz
 
