@@ -1,5 +1,5 @@
 /** Só no APK: o que liberar para o app abrir no carro, e a tela do celular enquanto o mapa está lá. */
-import { Briefcase, Check, House, Search, SunMoon } from 'lucide-react';
+import { Briefcase, Check, House, Ruler, Search, SunMoon } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { Botao, cx } from 'comum/ui.tsx';
 import { Lateral } from '../componentes/Lateral.tsx';
@@ -97,6 +97,10 @@ export function MapaNoCarro() {
       <Botao tipo="contorno" onClick={() => abrirJanela('visual')}>
         <SunMoon size={18} aria-hidden />
         Visual do mapa
+      </Botao>
+      <Botao tipo="contorno" onClick={() => abrirJanela('escala')}>
+        <Ruler size={18} aria-hidden />
+        Escala do mapa
       </Botao>
     </div>
   );

@@ -59,12 +59,38 @@ export interface Jeito {
   placas: number;
 }
 export type NomeJeito = 'padrao' | 'longa' | 'panoramica';
+/**
+ * A perspectiva engana: com a câmera perto e a lente aberta, os primeiros 100 m tomam metade da tela e correm, e a rua
+ * a 400 m parece logo ali e não chega nunca. Por isso, andando, ela fica mais longe com a lente mais fechada: vê-se
+ * a mesma estrada, com as distâncias mais por igual. `longe` e a abertura mudam juntos; os testes medem o resultado.
+ */
 export const JEITOS: Record<NomeJeito, Jeito> = {
-  padrao: { zoom: 0.7, longe: 150, inclina: 0.74, deitada: 46, emPe: 60, frente: 30, corre: 0.008, predios: 1, alcance: 1, adiante: 0.36, placas: 1 },
-  longa: { zoom: 0.87, longe: 320, inclina: 0.52, deitada: 46, emPe: 60, frente: 150, corre: 0.014, predios: 0.4, alcance: 1.15, adiante: 0.75, placas: 2.6 },
-  panoramica: { zoom: 0.8, longe: 200, inclina: 0.47, deitada: 62, emPe: 68, frente: 70, corre: 0.01, predios: 0.8, alcance: 1.1, adiante: 0.62, placas: 1.8 },
+  padrao: { zoom: 0.7, longe: 300, inclina: 0.74, deitada: 42, emPe: 54, frente: 45, corre: 0.004, predios: 1, alcance: 1, adiante: 0.36, placas: 1 },
+  longa: { zoom: 0.87, longe: 640, inclina: 0.52, deitada: 36, emPe: 48, frente: 190, corre: 0.007, predios: 0.55, alcance: 1.15, adiante: 0.75, placas: 2.6 },
+  panoramica: { zoom: 0.8, longe: 360, inclina: 0.47, deitada: 50, emPe: 58, frente: 100, corre: 0.005, predios: 0.9, alcance: 1.1, adiante: 0.62, placas: 1.8 },
 };
 export const NOME_JEITO: Record<NomeJeito, string> = { padrao: 'Padrão', longa: 'Longa distância', panoramica: 'Panorâmica 3D' };
+/** Parado, a câmera é outra: perto do carro, para vê-lo */
+const PARADO: Jeito = { zoom: 0.7, longe: 150, inclina: 0.74, deitada: 46, emPe: 60, frente: 30, corre: 0, predios: 1, alcance: 1, adiante: 0.36, placas: 1 };
+
+/** O tamanho das coisas na tela, à escolha da pessoa. Vale para as três câmeras. */
+export interface Escala {
+  /** a distância da câmera, em relação à do jeito: maior, mais cidade cabe e mais devagar a rua passa */
+  recuo: number;
+  /** a abertura da lente, também em relação à do jeito */
+  lente: number;
+  /** o menor tamanho do carro na tela, em pontos */
+  icone: number;
+}
+export type NomeEscala = 'reduzida' | 'padrao' | 'ampliada';
+export const ESCALAS: Record<NomeEscala, Escala> = {
+  reduzida: { recuo: 1.32, lente: 1, icone: 28 },
+  padrao: { recuo: 1, lente: 1, icone: 30 },
+  ampliada: { recuo: 0.66, lente: 1.12, icone: 36 },
+};
+const NATURAL: Escala = { recuo: 1, lente: 1, icone: 30 };
+/** no túnel, a que distância do carro ela fica, em metros */
+const NO_TUNEL = 18;
 
 export class Camera {
   readonly camera = new PerspectiveCamera(48, 1, 0.4, 12000);
@@ -72,7 +98,8 @@ export class Camera {
   zoom = 0.3;
   /** o jeito escolhido para a viagem, e o deste instante, que vai mudando aos poucos até ele */
   jeito = JEITOS.padrao;
-  agora: Jeito = { ...JEITOS.padrao };
+  escala = ESCALAS.padrao;
+  agora: Jeito & Escala = { ...PARADO, ...NATURAL };
   private zoomAgora = 0.3;
   /** o zoom de verdade neste quadro: no túnel ela chega mais perto do que foi pedido */
   zoomReal = 0.3;
@@ -88,6 +115,8 @@ export class Camera {
   private mira: { giro: number; sobe: number; k: number } | null = null;
   private avanco = 0;
   private aperto = 0;
+  /** a velocidade, sem os trancos: se a escala mudasse a cada freada, a rua pareceria correr sozinha */
+  private vCalma = 0;
   /** parado, a câmera pode ficar onde o dedo deixou */
   livre = true;
   /** partes da tela cobertas por painéis, em pontos: o carro e a rota se ajeitam no que sobra */
@@ -106,6 +135,9 @@ export class Camera {
   /** altura da câmera e distância até o ponto para onde ela olha, em metros */
   altura = 0;
   distancia = 0;
+  /** até o carro: em linha reta e só pelo chão */
+  ateCarro = 0;
+  recuo = 0;
 
   medir(l: number, a: number) {
     this.tela = { l, a };
@@ -114,11 +146,21 @@ export class Camera {
   }
   /** em pé, a tela é estreita: abre o ângulo para caber a rua */
   private abrir() {
-    this.camera.fov = this.tela.l > this.tela.a ? this.agora.deitada : this.agora.emPe;
+    const j = this.agora;
+    const comum = this.comum;
+    const fov = 2 * Math.atan(Math.tan(((this.tela.l > this.tela.a ? j.deitada : j.emPe) * Math.PI) / 360) * j.lente) * (180 / Math.PI);
+    this.camera.fov = lerp(fov, comum, suaveS(this.aperto));
+  }
+  private get comum() {
+    return this.tela.l > this.tela.a ? PARADO.deitada : PARADO.emPe;
+  }
+  /** a altura em que uma lente comum veria as coisas deste tamanho: diz se a vista ainda é de rua ou já é de mapa */
+  get vista() {
+    return this.altura * Math.min(1, Math.tan((this.camera.fov * Math.PI) / 360) / Math.tan((this.comum * Math.PI) / 360));
   }
   /** O carro nunca fica menor que isto, em metros: de longe ele vira um ícone, mas continua fácil de achar */
   get carroMinimo() {
-    return 30 * this.porPonto * this.distancia * (1 - suaveS(this.voo));
+    return this.agora.icone * this.porPonto * this.ateCarro * (1 - suaveS(this.voo));
   }
   /** metros por ponto da tela, a um metro da câmera */
   get porPonto() {
@@ -203,10 +245,11 @@ export class Camera {
   quadro(dt: number, a: Alvo) {
     const suave = (k: number) => 1 - Math.exp(-dt * k);
     // parada, a vista é sempre a mesma; andando, é a que a pessoa escolheu
-    const quer = this.livre ? JEITOS.padrao : this.jeito;
+    const quer = this.livre ? { ...PARADO, ...NATURAL } : { ...this.jeito, ...this.escala };
     const muda = this.assentou || this.calma ? 1 : suave(2.6);
+    this.vCalma += (Math.min(a.v, 34) - this.vCalma) * (this.assentou ? 1 : suave(0.3));
     this.assentou = false;
-    for (const k of Object.keys(quer) as (keyof Jeito)[]) this.agora[k] += (quer[k] - this.agora[k]) * muda;
+    for (const k of Object.keys(quer) as (keyof typeof quer)[]) this.agora[k] += (quer[k] - this.agora[k]) * muda;
     this.abrir();
     const j = this.agora;
     if (this.rumo === null) [this.rumo, this.aperto] = [a.rumo, a.fechado ? 1 : 0];
@@ -219,7 +262,7 @@ export class Camera {
       this.giro = clamp(menorArco(this.giro), -0.18, 0.18); // mais que isso, ela atravessa a parede
       this.sobe = clamp(this.sobe, -0.15, 0);
     }
-    const z = (this.zoomReal = lerp(this.zoomAgora, Math.min(this.zoomAgora, 0.3), aperto));
+    const z = (this.zoomReal = lerp(this.zoomAgora, Math.min(this.zoomAgora, Math.log(NO_TUNEL / 6.4) / Math.log(j.longe / 6.4)), aperto));
     if (!this.dedo) {
       this.parada += dt;
       this.giro += this.vGiro * dt;
@@ -237,7 +280,7 @@ export class Camera {
     }
 
     // ---------- atrás do carro ----------
-    let dist = 6.4 * (j.longe / 6.4) ** z * (1 + Math.min(a.v, 34) * j.corre);
+    let dist = 6.4 * (j.longe / 6.4) ** z * (1 + this.vCalma * j.corre) * lerp(j.recuo, 1, aperto);
     let altura = clamp(0.1 + j.inclina * z ** 2 + this.sobe, 0.03, 1.5);
     let ang = this.rumo + Math.PI + this.giro;
     const { l, a: h } = this.tela;
@@ -280,6 +323,8 @@ export class Camera {
     c.position.set(p.x + Math.sin(ang) * Math.cos(altura) * dist, y, p.z + Math.cos(ang) * Math.cos(altura) * dist);
     this.altura = c.position.y;
     this.distancia = dist;
+    this.recuo = Math.hypot(c.position.x - a.x, c.position.z - a.z);
+    this.ateCarro = Math.hypot(this.recuo, c.position.y - a.h);
     c.up.set(altura > 1.3 ? -Math.sin(ang) : 0, 1, altura > 1.3 ? -Math.cos(ang) : 0);
     c.lookAt(p);
     // na rampa a câmera passa rente ao chão: enxerga mais de perto, para ele não ser cortado

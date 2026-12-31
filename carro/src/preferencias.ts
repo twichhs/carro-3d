@@ -1,5 +1,5 @@
 /** O que o app lembra, só neste aparelho: cor do carro, jeito do mapa, som e os lugares da pessoa. */
-import type { NomeJeito } from './mundo/camera.ts';
+import type { NomeEscala, NomeJeito } from './mundo/camera.ts';
 import type { Brilho, Forca } from './mundo/cores.ts';
 import type { Nomes } from './mundo/letreiros.ts';
 import type { ModoLeve } from './mundo/ritmo.ts';
@@ -20,6 +20,10 @@ export interface Preferencias {
   nomes: Nomes;
   /** como a câmera acompanha a viagem */
   camera: NomeJeito;
+  /** o tamanho das coisas na tela, durante a viagem */
+  escala: NomeEscala;
+  /** a pessoa já viu a escolha da escala, que abre sozinha na primeira vez */
+  viuEscala: boolean;
   /** a duração conta o trânsito de costume no horário, ou é com a rua livre */
   tempo: 'transito' | 'livre';
   som: boolean;
@@ -29,7 +33,7 @@ export interface Preferencias {
 }
 
 const CHAVE = 'carro';
-const PADRAO: Preferencias = { cor: 'platinum', fundo: 'auto', brilho: 'medio', predios: 'normal', ruas: 'normal', leve: 'auto', nomes: 'principais', camera: 'longa', tempo: 'transito', som: true, casa: null, trabalho: null, recentes: [] };
+const PADRAO: Preferencias = { cor: 'platinum', fundo: 'auto', brilho: 'medio', predios: 'normal', ruas: 'normal', leve: 'auto', nomes: 'principais', camera: 'longa', escala: 'padrao', viuEscala: false, tempo: 'transito', som: true, casa: null, trabalho: null, recentes: [] };
 
 export function lerPreferencias(): Preferencias {
   try {

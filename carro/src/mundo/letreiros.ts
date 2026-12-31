@@ -188,6 +188,8 @@ const material = (molde: Molde) =>
   });
 
 /** até quantos metros à frente cada placa aparece */
+/** daqui para cima a vista já é de mapa, e as placas somem */
+const ALTO = 270;
 const ATE: Record<number, number> = { [PLACA.semaforo]: 170, [PLACA.pare]: 90, [PLACA.limite]: 150, [PLACA.rua]: 120, [PLACA.destino]: 260 };
 const AZUL = rgb('#1f4fa3');
 const VERDE = rgb('#12704a');
@@ -299,7 +301,7 @@ export class Letreiros {
     return false;
   }
 
-  quadro(dt: number, cam: PerspectiveCamera, cidade: Cidade, carro: { x: number; z: number; h: number; rumo: number }, naRua: boolean, longe = 1, caminho: () => [x: number, y: number, h: number][] = () => []) {
+  quadro(dt: number, cam: PerspectiveCamera, vista: number, cidade: Cidade, carro: { x: number; z: number; h: number; rumo: number }, naRua: boolean, longe = 1, caminho: () => [x: number, y: number, h: number][] = () => []) {
     this.longe = longe;
     this.grupo.visible = naRua && this.pronto;
     if (!this.grupo.visible) return;
@@ -310,8 +312,8 @@ export class Letreiros {
       const [x, z] = [Math.round(carro.x / 256) * 256, Math.round(carro.z / 256) * 256];
       this.origem.set(x, 0, z);
       this.grupo.position.copy(this.origem);
-      this.verPlacas(cam, cidade, carro);
-      this.verNomes(cam, cidade, carro, caminho());
+      this.verPlacas(cam, vista, cidade, carro);
+      this.verNomes(cam, vista, cidade, carro, caminho());
     }
     if (conferir) this.desenharPlacas();
     let mudou = conferir;
@@ -325,11 +327,11 @@ export class Letreiros {
   }
 
   /** As placas que valem para quem está nesta rua: à frente e viradas para o carro */
-  private verPlacas(cam: PerspectiveCamera, cidade: Cidade, carro: { x: number; z: number; h: number; rumo: number }) {
-    const alto = cam.position.y - carro.h;
+  private verPlacas(cam: PerspectiveCamera, vista: number, cidade: Cidade, carro: { x: number; z: number; h: number; rumo: number }) {
+    const alto = vista - carro.h;
     this.placas = [];
     this.cobertos = [];
-    if (alto > 190) return;
+    if (alto > ALTO) return;
     const [fx, fz] = [Math.sin(carro.rumo), -Math.cos(carro.rumo)];
     const ate = (tipo: number) => ATE[tipo] * (tipo === PLACA.semaforo || tipo === PLACA.destino ? this.longe : 1);
     const boas: { tipo: number; x: number; z: number; h: number; texto: string; d: number }[] = [];
@@ -354,7 +356,7 @@ export class Letreiros {
       if (vistas.has(igual) || this.placas.length >= 22) continue;
       vistas.add(igual);
       const y = h + (tipo === PLACA.semaforo ? 5 : tipo === PLACA.destino ? 5.4 : tipo === PLACA.rua ? 3.1 : 2.6);
-      const forca = Math.min(1, (ate(tipo) - d) / 25, (d - 2) / 6) * Math.min(1, (190 - alto) / 60);
+      const forca = Math.min(1, (ate(tipo) - d) / 25, (d - 2) / 6) * Math.min(1, (ALTO - alto) / 60);
       const p: Placa = { tipo, x, y, z, chao: h, forca, lado: 0, linhas: [texto], ...this.feitio(tipo, texto) };
       // a mais perto fica; a que cairia em cima dela espera
       const r = this.naTela(cam, p);
@@ -418,9 +420,9 @@ export class Letreiros {
   }
 
   /** Escolhe os nomes que cabem na tela sem um cobrir o outro: primeiro os mais conhecidos e mais próximos */
-  private verNomes(cam: PerspectiveCamera, cidade: Cidade, carro: { x: number; z: number; h: number }, caminho: [x: number, y: number, h: number][]) {
+  private verNomes(cam: PerspectiveCamera, vista: number, cidade: Cidade, carro: { x: number; z: number; h: number }, caminho: [x: number, y: number, h: number][]) {
     for (const n of this.escritos.values()) n.quer = false;
-    const alto = cam.position.y - carro.h;
+    const alto = vista - carro.h;
     if (this.nomes === 'nenhum' || alto > 420) return;
     const { x: L, y: A } = uTela.value;
     const ate = this.nomes === 'todos' ? 2 : 1;

@@ -216,7 +216,9 @@ export class Marcas {
       return d;
     };
     for (const [r, { peca, marca }] of this.radares) {
-      const d = medir(marca);
+      medir(marca);
+      // a partir do carro, e não da câmera, que pode estar bem atrás dele
+      const d = Math.hypot(marca.sprite.position.x - carro.x, marca.sprite.position.z - carro.z);
       const noCaminho = this.doCaminho.has(r);
       peca.visible = alto < 0.5 && d < 500 * longe;
       // com rota, a placa de outra rua fica apagada para não confundir

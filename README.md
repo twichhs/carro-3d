@@ -30,6 +30,7 @@ Navegação 3D para a Grande São Paulo, no celular e na tela do carro pelo Andr
 ## O que ele faz
 
 - **Três câmeras:** Padrão, Longa distância e Panorâmica 3D.
+- **Escala do mapa:** Reduzida, Padrão ou Ampliada, para as distâncias na tela parecerem as da rua.
 - **Ruas com detalhe:** faixas, setas, placas, semáforos, túneis e viadutos.
 - **1.819 radares**, com aviso na tela, na rua e com som. Diz o tipo: velocidade, lombada eletrônica ou avanço de sinal.
 - **Duas durações:** com a rua livre e com o trânsito de costume naquele dia e hora.
@@ -124,7 +125,7 @@ carro/
 comum/          visual, botões e peças gerais
 ```
 
-Bons pontos de partida: as câmeras estão em `JEITOS` (`src/mundo/camera.ts`), as cores em `src/mundo/cores.ts` e o trânsito em `src/rota/transito.ts`.
+Bons pontos de partida: as câmeras estão em `JEITOS` e as escalas em `ESCALAS` (`src/mundo/camera.ts`), as cores em `src/mundo/cores.ts` e o trânsito em `src/rota/transito.ts`.
 
 **Refazer o mapa com dados novos:** `carro/mapa/gerar.sh ~/mapa-do-carro`. Precisa de Python 3, baixa uns 900 MB e leva cerca de 20 minutos.
 
@@ -133,7 +134,7 @@ Bons pontos de partida: as câmeras estão em `JEITOS` (`src/mundo/camera.ts`), 
 - Só cobre a Grande São Paulo e arredores, de Jundiaí a Santos e de São Roque a São José dos Campos.
 - Não tem trânsito ao vivo: não sabe de acidente, obra ou chuva de agora.
 - A lista de radares não é completa, e muitas setas e faixas são deduzidas. **Vale sempre o que está na rua.**
-- Já rodou num Android Auto de verdade. A versão atual, com as câmeras novas, o ajuste de visual e o modo leve, por enquanto só foi testada no navegador.
+- Já rodou num Android Auto de verdade. A escala do mapa, por enquanto, só foi testada no navegador.
 
 ## Dados e créditos
 

@@ -117,9 +117,8 @@ export class Mundo {
     const [gx, gz] = [x, -y];
     this.frente.set(Math.sin(rumo), 0, -Math.cos(rumo));
     const giro = Math.atan2(this.frente.x, this.frente.z);
-    // visto mais do alto, o carro aparece maior do que é, como o ícone de um mapa; na altura normal ele cabe na faixa
-    const z = this.camera.zoomReal;
-    const tamanho = Math.max(1 + 0.28 * MathUtils.smoothstep(z, 0.3, 0.7) + 1.6 * MathUtils.smoothstep(z, 0.72, 1), Math.min(3, this.camera.carroMinimo / 4.55));
+    // o carro tem o tamanho de verdade, na mesma escala da rua; só de longe ele cresce, para não sumir
+    const tamanho = MathUtils.clamp(this.camera.carroMinimo / 4.55, 1, 3);
     if (this.carro) {
       const g = this.carro.grupo;
       g.position.set(gx, h, gz);
@@ -146,11 +145,12 @@ export class Mundo {
       this.cidade.raio = (this.ritmo.curto ? Math.min(560, this.alcance) : this.alcance) * 0.75 * jeito.alcance * (1 + Math.max(0, this.camera.zoom - 0.5) * 1.6);
       // na rua, monta mais para a frente do carro; do alto, monta em volta do que a tela mostra
       const olhar = c.getWorldDirection(this.olhar);
-      const [de, passo, para] = c.position.y > 250 && olhar.y < -0.5 ? [c.position, c.position.y / -olhar.y, olhar] : [{ x: gx, z: gz }, this.cidade.raio * jeito.adiante, this.frente];
+      const [de, passo, para] = this.camera.vista > 250 && olhar.y < -0.5 ? [c.position, c.position.y / -olhar.y, olhar] : [{ x: gx, z: gz }, this.cidade.raio * jeito.adiante, this.frente];
       this.cidade.atualizar(gx, gz, de.x + para.x * passo, de.z + para.z * passo);
     }
     // com a cidade montada mais para a frente, a névoa também começa mais longe
-    comuns.uAlcance.value = this.cidade.raio * (0.74 + MathUtils.lerp(jeito.adiante, JEITOS.padrao.adiante, MathUtils.smoothstep(c.position.y, 180, 300)));
+    // ela conta a partir da câmera: quanto mais atrás do carro, mais longe tem de ir para mostrar a mesma rua
+    comuns.uAlcance.value = this.cidade.raio * (0.74 + MathUtils.lerp(jeito.adiante, JEITOS.padrao.adiante, MathUtils.smoothstep(this.camera.vista, 230, 330))) + MathUtils.clamp(this.camera.recuo - 200, 0, 260);
     comuns.uAltura.value = Math.max(0, c.position.y);
     // ---------- da rua para o mapa ----------
     uPonto.value = this.camera.porPonto;
@@ -168,7 +168,7 @@ export class Mundo {
     if (onde === 'dentro' && entrou > 16 && falta > 260 && alto < 20) this.cidade.grupo.visible = false;
     const soSeta = this.marcas.quadro(c, { x: gx, z: gz, h, rumo, comprimento: 4.55 * tamanho }, porBaixo, jeito.placas);
     if (this.carro) this.carro.grupo.visible = !soSeta;
-    this.letreiros.quadro(dt, c, this.cidade, { x: gx, z: gz, h, rumo }, onde !== 'dentro' && !soMapa, jeito.placas, this.caminho);
+    this.letreiros.quadro(dt, c, this.camera.vista, this.cidade, { x: gx, z: gz, h, rumo }, onde !== 'dentro' && !soMapa, jeito.placas, this.caminho);
     // antes de desenhar: mudar o tamanho apaga a tela, e o quadro sairia vazio
     this.medirRitmo(dt);
     this.r.render(this.cena, c);

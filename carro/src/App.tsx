@@ -3,6 +3,7 @@ import { Aviso, Botao, cx } from 'comum/ui.tsx';
 import { acordar, aproximar, area, camera, faixaDoRelogio, iniciar, recentrar, tirarAviso, useEstado, usarMargens } from './estado.ts';
 import { Buscar } from './telas/Buscar.tsx';
 import { Chegou, Direcao } from './telas/Direcao.tsx';
+import { EscalaDoMapa } from './telas/Escala.tsx';
 import { Inicio } from './telas/Inicio.tsx';
 import { CorDoCarro, MenuMais, Sobre } from './telas/Mais.tsx';
 import { Rotas } from './telas/Rotas.tsx';
@@ -34,6 +35,7 @@ export function App() {
         <MapaNoCarro />
         {janela === 'buscar' && <Buscar />}
         {janela === 'visual' && <VisualDoMapa />}
+        {janela === 'escala' && <EscalaDoMapa />}
         {recado}
       </>
     );
@@ -57,6 +59,7 @@ export function App() {
           {janela === 'menu' && <MenuMais />}
           {janela === 'cor' && <CorDoCarro />}
           {janela === 'visual' && <VisualDoMapa />}
+          {janela === 'escala' && <EscalaDoMapa />}
           {janela === 'sobre' && <Sobre />}
           {janela === 'carro' && <UsarNoCarro />}
         </main>

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { AvisoNaTela } from 'comum/ui.tsx';
 import { ligarCelular, pintarBarras } from 'comum/celular.ts';
 import { Gps, type EstadoGps } from './gps.ts';
-import { JEITOS, NOME_JEITO, type Caixa, type Margens, type NomeJeito } from './mundo/camera.ts';
+import { ESCALAS, JEITOS, NOME_JEITO, type Caixa, type Margens, type NomeJeito } from './mundo/camera.ts';
 import { ajustarTema, BRANCO, PRETO } from './mundo/cores.ts';
 import { Mundo } from './mundo/mundo.ts';
 import { pinturaPorId } from './mundo/pinturas.ts';
@@ -17,7 +17,7 @@ import { acordarSom, tocar } from './som.ts';
 import { estaDeNoite } from './sol.ts';
 
 export type Fase = 'parado' | 'escolhendo' | 'guiando' | 'chegou';
-export type Janela = 'buscar' | 'cor' | 'sobre' | 'menu' | 'carro' | 'visual' | null;
+export type Janela = 'buscar' | 'cor' | 'sobre' | 'menu' | 'carro' | 'visual' | 'escala' | null;
 
 export interface Estado {
   /** a primeira imagem da cidade já apareceu */
@@ -176,6 +176,7 @@ export function iniciar(canvas: HTMLCanvasElement) {
   m.ritmo.modo = estado.prefs.leve;
   m.usarNomes(estado.prefs.nomes);
   m.camera.jeito = JEITOS[estado.prefs.camera];
+  m.camera.escala = ESCALAS[estado.prefs.escala];
   m.letreiros.tampado = () => [...document.querySelectorAll('.vidro-fosco')].map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]);
   medir();
   window.addEventListener('resize', medir);
@@ -223,6 +224,8 @@ let acordadoAte = 0;
 let cochilo = 0;
 /** sem rota: a última vez em que o carro andou. Parar no semáforo não muda a vista */
 let andou = -Infinity;
+/** a escolha da escala está aberta, com o carro parado */
+let provava = false;
 export function acordar(ms = 1500) {
   acordadoAte = Math.max(acordadoAte, performance.now() + ms);
   if (cochilo) proximoQuadro(0);
@@ -253,6 +256,16 @@ function desenhar(agora: number) {
   const { fase } = estado;
   direcao.andar(Math.min(1.5, passou), agora);
   const { v } = direcao;
+  const provando = estado.janela === 'escala' && fase === 'parado';
+  if (provando !== provava) {
+    // escolhendo a escala, o mapa aparece como na viagem; depois o carro volta para a vitrine
+    provava = provando;
+    if (provando) {
+      m.camera.zoom = m.camera.jeito.zoom;
+      m.camera.centrar();
+    } else if (fase === 'parado' && v <= 1.5) m.camera.olhar(...vitrine());
+    acordar(4000);
+  }
   if (v > 0.05 || m.cidade.carregando || m.camera.voando || m.letreiros.mexendo || !estado.mundoPronto) acordar();
   if (agora > acordadoAte) return;
 
@@ -265,7 +278,7 @@ function desenhar(agora: number) {
     }
     andou = agora;
   }
-  const andando = fase === 'guiando' || v > 1.5 || (fase === 'parado' && agora - andou < 90_000);
+  const andando = provando || fase === 'guiando' || v > 1.5 || (fase === 'parado' && agora - andou < 90_000);
   m.camera.livre = !andando;
 
   // ---------- luzes do carro ----------
@@ -297,7 +310,7 @@ function desenhar(agora: number) {
   if (!estado.mundoPronto && temCarro && (m.cidade.montados >= 4 || !m.cidade.carregando)) {
     m.camera.olhar(...vitrine(), -3.2);
     m.camera.assentar();
-    definir({ mundoPronto: true });
+    definir({ mundoPronto: true, ...(!carro && !estado.prefs.viuEscala && !estado.janela && fase === 'parado' && v < 1.5 && { janela: 'escala' as const }) });
     barras();
   }
   if (agora - ultimoPainel > 140) {
@@ -324,7 +337,10 @@ export const avisar = (texto: string, desfazer?: () => void) => definir({ aviso:
 export const tirarAviso = () => definir({ aviso: null });
 
 export const abrirJanela = (janela: Janela) => definir({ janela });
-export const fecharJanela = () => definir({ janela: null });
+export function fecharJanela() {
+  if (estado.janela === 'escala' && !estado.prefs.viuEscala) mudarPrefs({ viuEscala: true });
+  definir({ janela: null });
+}
 
 export function mudarPrefs(p: Partial<Preferencias>) {
   const prefs = { ...estado.prefs, ...p };
@@ -340,6 +356,7 @@ function usarPrefs(prefs: Preferencias) {
     mundo.camera.jeito = JEITOS[prefs.camera];
     if (!mundo.camera.livre) mundo.camera.zoom = mundo.camera.jeito.zoom;
   }
+  if (mundo) mundo.camera.escala = ESCALAS[prefs.escala];
   direcao.transito = prefs.tempo === 'transito';
   if (prefs.nomes !== antes.nomes) mundo?.usarNomes(prefs.nomes);
   if (prefs.cor !== antes.cor) mundo?.pintar(pinturaPorId(prefs.cor));

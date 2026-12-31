@@ -1,9 +1,10 @@
 /** O menu "Mais" e o que abre dele: cor do carro, jeito do mapa e sobre. */
-import { Binoculars, CarFront, Clock, Info, MapPin, Palette, SunMoon, Volume2, VolumeX } from 'lucide-react';
+import { Binoculars, CarFront, Clock, Info, MapPin, Palette, Ruler, SunMoon, Volume2, VolumeX } from 'lucide-react';
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cx, Escolha, useJanela } from 'comum/ui.tsx';
 import { Lateral } from '../componentes/Lateral.tsx';
+import { ESCALAS_NA_TELA } from './Escala.tsx';
 import { abrirJanela, fecharJanela, mudarPrefs, useEstado } from '../estado.ts';
 import { JEITOS, type NomeJeito } from '../mundo/camera.ts';
 import { PINTURAS, pinturaPorId } from '../mundo/pinturas.ts';
@@ -31,6 +32,11 @@ export function MenuMais() {
           <SunMoon size={20} strokeWidth={1.8} className="text-tinta-2" aria-hidden />
           <span className="flex-1 font-medium">Visual do mapa</span>
           <span className="text-[13px] text-tinta-3">Brilho, nitidez</span>
+        </button>
+        <button type="button" onClick={() => abrirJanela('escala')} className={cx(linha, 'active:bg-realce')}>
+          <Ruler size={20} strokeWidth={1.8} className="text-tinta-2" aria-hidden />
+          <span className="flex-1 font-medium">Escala do mapa</span>
+          <span className="text-[13px] text-tinta-3">{ESCALAS_NA_TELA.find((e) => e.id === prefs.escala)!.nome}</span>
         </button>
         <button type="button" role="switch" aria-checked={prefs.som} onClick={() => mudarPrefs({ som: !prefs.som })} className={cx(linha, 'active:bg-realce')}>
           <Som size={20} strokeWidth={1.8} className="text-tinta-2" aria-hidden />
