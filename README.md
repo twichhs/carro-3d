@@ -30,7 +30,9 @@ Navegação 3D para a Grande São Paulo, no celular e na tela do carro pelo Andr
 ## O que ele faz
 
 - **Três câmeras:** Padrão, Longa distância e Panorâmica 3D.
-- **Escala do mapa:** Reduzida, Padrão ou Ampliada, para as distâncias na tela parecerem as da rua.
+- **Escala do mapa:** uma barra de 50% a 200%, para as distâncias na tela parecerem as da rua. Só o mapa muda; a câmera fica onde está.
+- **Viagem com paradas:** vários pontos na mesma viagem, cada trecho com a sua cor.
+- **Estacionei aqui:** guarda onde o carro ficou e mostra no mapa.
 - **Ruas com detalhe:** faixas, setas, placas, semáforos, túneis e viadutos.
 - **1.819 radares**, com aviso na tela, na rua e com som. Diz o tipo: velocidade, lombada eletrônica ou avanço de sinal.
 - **Duas durações:** com a rua livre e com o trânsito de costume naquele dia e hora.
@@ -125,7 +127,7 @@ carro/
 comum/          visual, botões e peças gerais
 ```
 
-Bons pontos de partida: as câmeras estão em `JEITOS` e as escalas em `ESCALAS` (`src/mundo/camera.ts`), as cores em `src/mundo/cores.ts` e o trânsito em `src/rota/transito.ts`.
+Bons pontos de partida: as câmeras estão em `JEITOS` e os limites da escala em `ESCALA_MIN` e `ESCALA_MAX` (`src/mundo/camera.ts`), as cores em `src/mundo/cores.ts` e o trânsito em `src/rota/transito.ts`.
 
 **Refazer o mapa com dados novos:** `carro/mapa/gerar.sh ~/mapa-do-carro`. Precisa de Python 3, baixa uns 900 MB e leva cerca de 20 minutos.
 
@@ -134,10 +136,16 @@ Bons pontos de partida: as câmeras estão em `JEITOS` e as escalas em `ESCALAS`
 - Só cobre a Grande São Paulo e arredores, de Jundiaí a Santos e de São Roque a São José dos Campos.
 - Não tem trânsito ao vivo: não sabe de acidente, obra ou chuva de agora.
 - A lista de radares não é completa, e muitas setas e faixas são deduzidas. **Vale sempre o que está na rua.**
-- Já rodou num Android Auto de verdade. A escala do mapa, por enquanto, só foi testada no navegador.
+- Está em testes. Já rodou num Android Auto de verdade, mas a viagem com paradas e o "Estacionei aqui" ainda precisam de teste na rua.
+- Pode travar ao pesquisar um destino em celulares mais simples. Aconteceu num Galaxy A16.
 
-## Dados e créditos
+## Como ajudar
 
+A lista do que falta está em [TAREFAS.md](TAREFAS.md): testes, endereços, radares e o travamento da busca.
+
+## Licença, dados e créditos
+
+- **Código:** licença [MIT](LICENSE). Pode usar, mudar e distribuir, mantendo o aviso de autoria. Ela não vale para os dados abaixo, que seguem as licenças das suas fontes.
 - **Ruas, prédios e lugares:** © [colaboradores do OpenStreetMap](https://www.openstreetmap.org/copyright). Os arquivos gerados em `carro/public` (mapa, ruas, busca e radares) são uma base derivada, sob a licença [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 - **Radares:** [CET-SP / Prefeitura de São Paulo](https://dados.prefeitura.sp.gov.br/dataset/fiscalizacao-eletronica-do-transito) (CC BY), [DER-SP](https://dadosabertos.sp.gov.br/dataset/radar) (CC BY 4.0), [ANTT](https://dados.antt.gov.br/dataset/radar) (CC BY) e OpenStreetMap (ODbL), reunidos por [radar-alert-data](https://github.com/alexandrehpiva/radar-alert-data).
 - **Trânsito de costume:** médias de 2025 do [TomTom Traffic Index](https://www.tomtom.com/traffic-index/city/sao-paulo).
