@@ -27,6 +27,12 @@ Navegação 3D para a Grande São Paulo, no celular e na tela do carro pelo Andr
 
 ▶️ [Ver o vídeo completo (50 segundos)](https://cdn.jsdelivr.net/gh/twichhs/carro-3d@main/docs/demo.mp4)
 
+### Teste real no carro
+
+[![Carro 3D rodando na tela de um carro pelo Android Auto](docs/teste-no-carro.gif)](https://cdn.jsdelivr.net/gh/twichhs/carro-3d@main/docs/teste-no-carro.mp4)
+
+Rodando pelo Android Auto, na rua, em 30/12/2026. É uma versão de antes da barra de escala. [Ver em qualidade melhor (16 segundos)](https://cdn.jsdelivr.net/gh/twichhs/carro-3d@main/docs/teste-no-carro.mp4)
+
 ## O que ele faz
 
 - **Três câmeras:** Padrão, Longa distância e Panorâmica 3D.
