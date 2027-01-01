@@ -1,9 +1,10 @@
 /** Só no APK: o que liberar para o app abrir no carro, e a tela do celular enquanto o mapa está lá. */
-import { Briefcase, Check, House, Ruler, Search, SunMoon } from 'lucide-react';
+import { BotaoVaga } from './Vaga.tsx';
+import { Briefcase, Check, House, Route, Ruler, Search, SunMoon } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { Botao, cx } from 'comum/ui.tsx';
 import { Lateral } from '../componentes/Lateral.tsx';
-import { abrirJanela, avisar, fecharJanela, iniciarRotas, irPara, useEstado } from '../estado.ts';
+import { abrirJanela, avisar, fecharJanela, iniciarRotas, irPara, planejarParadas, useEstado } from '../estado.ts';
 import { celular } from '../nativo.ts';
 
 const TENTOU = 'reinstalou';
@@ -78,6 +79,11 @@ export function MapaNoCarro() {
         <Search size={18} aria-hidden />
         Para onde?
       </Botao>
+      <Botao tipo="contorno" disabled={!prontas} onClick={planejarParadas}>
+        <Route size={18} aria-hidden />
+        Viagem com paradas
+      </Botao>
+      <BotaoVaga />
       {(casa || trabalho) && (
         <span className="flex gap-2">
           {casa && (

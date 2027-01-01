@@ -1,13 +1,14 @@
 /** Antes de sair: o caminho inteiro visto do alto, com uma segunda opção quando ela existe. */
-import { Briefcase, House, LoaderCircle, Navigation, Play } from 'lucide-react';
+import { Briefcase, House, LoaderCircle, Navigation, Play, Route } from 'lucide-react';
 import { Botao, cx } from 'comum/ui.tsx';
 import { Fechar } from '../componentes/Lateral.tsx';
-import { avisar, cancelar, duracoes, escolherRota, mudarPrefs, partir, useEstado } from '../estado.ts';
+import { Ponto } from '../componentes/Ponto.tsx';
+import { avisar, cancelar, duracoes, escolherRota, mudarPrefs, partir, planejarParadas, useEstado } from '../estado.ts';
 import { mesmoLugar } from '../preferencias.ts';
 import { distancia, duracao, horario } from '../rota/textos.ts';
 
 export function Rotas() {
-  const { destino, rotas, escolhida, calculando, gps } = useEstado((e) => e);
+  const { destino, paradas, feitas, rotas, escolhida, calculando, gps } = useEstado((e) => e);
   const comGps = gps === 'ligado';
   const pico = useEstado((e) => e.prefs.tempo === 'transito');
   return (
@@ -15,7 +16,18 @@ export function Rotas() {
       <div className="flex items-start justify-between gap-3">
         <span className="min-w-0 pt-0.5">
           <h2 className="titulo line-clamp-2">{destino!.nome}</h2>
-          <p className="truncate text-[14px] text-tinta-2">{destino!.onde}</p>
+          {paradas.length ? (
+            <ol aria-label="Paradas" className="mt-1.5 grid gap-1 text-[14px] leading-5 text-tinta-2">
+              {[...paradas, destino!].map((p, i) => (
+                <li key={i} className="flex min-w-0 items-center gap-2">
+                  <Ponto i={feitas + i} fim={i === paradas.length} className="text-[13px]" />
+                  <span className="truncate">{p.nome}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="truncate text-[14px] text-tinta-2">{destino!.onde}</p>
+          )}
         </span>
         <span className="so-no-celular">
           <Fechar aoFechar={cancelar} rotulo="Cancelar" />
@@ -68,6 +80,10 @@ export function Rotas() {
               {comGps ? 'Simular' : 'Simular a viagem'}
             </Botao>
           </div>
+          <button type="button" onClick={planejarParadas} className="so-no-celular flex min-h-11 items-center justify-center gap-2 rounded-full font-medium text-azul active:bg-realce">
+            <Route size={18} aria-hidden />
+            {paradas.length ? 'Mudar as paradas' : 'Adicionar parada'}
+          </button>
           <Guardar />
         </>
       )}

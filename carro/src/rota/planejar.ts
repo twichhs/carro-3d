@@ -10,6 +10,10 @@ export interface Destino {
   x: number;
   y: number;
   rua?: string;
+  /** por onde passar antes de chegar, em ordem */
+  paradas?: Destino[];
+  /** por quantas já passou: quando a tela do carro volta de uma queda, os números e as cores continuam os mesmos */
+  feitas?: number;
 }
 
 /** Ruas em que dá para parar: nada de túnel, viaduto ou via expressa, a não ser que não haja outra */
@@ -63,6 +67,61 @@ export function planejar(m: Malha, c: Calculadora, radares: Radar[], de: { x: nu
     for (const p of b.passos) usados.add(p.trecho);
   }
   return rotas.sort((x, y) => x.tempo - y.tempo);
+}
+
+/** Passa por todos os pontos, na ordem. Com paradas não há segundo caminho: cada pedaço já é o mais rápido. */
+export function planejarViagem(m: Malha, c: Calculadora, radares: Radar[], de: { x: number; y: number }, rumo: number | null, pontos: Destino[], comAlternativa = true): Rota[] {
+  if (pontos.length === 1) return planejar(m, c, radares, de, rumo, pontos[0], comAlternativa);
+  const pernas: Rota[] = [];
+  for (const p of pontos) {
+    const u = pernas.at(-1)?.linha;
+    // da parada, o carro sai de onde parou e para o lado em que está virado
+    const n = u ? u.length : 0;
+    const daqui = u ? { x: u[n - 3], y: u[n - 2] } : de;
+    const virado = u && n > 12 ? Math.atan2(u[n - 3] - u[n - 12], u[n - 2] - u[n - 11]) : u ? null : rumo;
+    const [r] = planejar(m, c, radares, daqui, virado, p, false);
+    if (!r) return [];
+    pernas.push(r);
+  }
+  return [juntar(pernas, pontos)];
+}
+
+/** Várias rotas, uma começando onde a outra acaba, viram uma só */
+export function juntar(pernas: Rota[], pontos: Destino[]): Rota {
+  const [linha, s, t, v]: number[][] = [[], [], [], []];
+  const r: Rota = { ...pernas[0], ruas: [], manobras: [], radares: [], via: [], paradas: [] };
+  pernas.forEach((p, k) => {
+    const n = p.s.length;
+    let i0 = 0;
+    let [ds, dt] = [0, 0];
+    if (k) {
+      const q = linha.length;
+      const [x, y] = [linha[q - 3], linha[q - 2]];
+      const [fx, fy] = [x - linha[q - 12], y - linha[q - 11]];
+      const l = Math.hypot(fx, fy) || 1;
+      // a perna nova pode começar um pouco atrás de onde a outra parou: esses pontos fariam o carro andar de ré
+      while (i0 < Math.min(12, n - 2) && ((p.linha[i0 * 3] - x) * fx + (p.linha[i0 * 3 + 1] - y) * fy) / l < 1.5) i0++;
+      // ela vai mesmo para o outro lado (rua sem saída): não há o que aparar
+      if (i0 === Math.min(12, n - 2)) i0 = 0;
+      const vao = Math.hypot(p.linha[i0 * 3] - x, p.linha[i0 * 3 + 1] - y);
+      ds = s.at(-1)! + vao - p.s[i0];
+      dt = t.at(-1)! + vao / 6 - p.t[i0];
+    }
+    const la = (d: number) => Math.max(ds + p.s[i0], ds + d);
+    for (let i = i0; i < n; i++) {
+      linha.push(p.linha[i * 3], p.linha[i * 3 + 1], p.linha[i * 3 + 2]);
+      s.push(ds + p.s[i]);
+      t.push(dt + p.t[i]);
+      v.push(p.v[i]);
+    }
+    r.ruas.push(...p.ruas.map((a) => ({ ...a, s: la(a.s) })));
+    r.radares.push(...p.radares.map((a) => ({ ...a, s: la(a.s) })));
+    const ultima = k === pernas.length - 1;
+    r.manobras.push(...p.manobras.map((a) => ({ ...a, s: la(a.s), ...(a.tipo === 'chegada' && !ultima && { tipo: 'parada' as const, para: pontos[k].nome }) })));
+    if (!ultima) r.paradas!.push({ s: s.at(-1)!, nome: pontos[k].nome, x: pontos[k].x, y: pontos[k].y });
+    for (const a of p.via) if (!r.via.includes(a) && r.via.length < 3) r.via.push(a);
+  });
+  return { ...r, linha: Float32Array.from(linha), s: Float32Array.from(s), t: Float32Array.from(t), v: Float32Array.from(v), total: s.at(-1)!, tempo: t.at(-1)! };
 }
 
 /** Quanto da rota `b` passa a menos de uns 100 m da rota `a`, de 0 a 1 */

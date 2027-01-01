@@ -1,10 +1,12 @@
 /** O painel durante a viagem: manobra, radar, velocidade e chegada. */
-import { Binoculars, Focus, Map, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { Binoculars, Focus, Map, Pause, Play, Ruler, Volume2, VolumeX, X } from 'lucide-react';
 import { Botao, BotaoRedondo, cx } from 'comum/ui.tsx';
+import { Ponto } from '../componentes/Ponto.tsx';
 import { Placa } from '../componentes/Placa.tsx';
 import { Seta } from '../componentes/Seta.tsx';
-import { encerrar, mudarPrefs, mudarRapidez, pausar, recentrar, trocarCamera, trocarVista, useEstado } from '../estado.ts';
+import { abrirJanela, encerrar, mudarPrefs, mudarRapidez, pausar, pularParada, recentrar, trocarCamera, trocarVista, useEstado } from '../estado.ts';
 import { NOME_JEITO } from '../mundo/camera.ts';
+import { BotaoVaga } from './Vaga.tsx';
 import { alcanceDoRadar, type NoRadar } from '../rota/dirigir.ts';
 import type { Manobra } from '../rota/montar.ts';
 import { acao, distancia, duracao, horario } from '../rota/textos.ts';
@@ -76,6 +78,7 @@ function CartaoManobra() {
           <span className="block text-[1.9em] leading-[1.1] font-semibold tracking-[-0.02em] tabular-nums">{dist < 15 ? 'Agora' : distancia(dist)}</span>
           <span className="mt-[0.15em] line-clamp-2 text-[1.08em] leading-[1.25] text-balance">{nome(m, rua)}</span>
           {(m.tipo === 'rotatoria' || m.placa) && <span className="block truncate text-tinta-2">{m.tipo === 'rotatoria' ? `${m.saida}ª saída` : `Placa: ${m.placa}`}</span>}
+          {m.tipo === 'parada' && <span className="block truncate text-tinta-2">{acao(m)}</span>}
         </span>
       </div>
       {depois && (
@@ -83,7 +86,7 @@ function CartaoManobra() {
           Depois
           <Seta manobra={depois.m} className="size-[1.6em]" />
           {/* sem rua nova para dizer, a seta basta */}
-          <span className="truncate">{depois.m.tipo === 'chegada' || depois.m.tipo === 'retorno' ? depois.m.tipo : depois.m.para === m.para ? '' : depois.m.para}</span>
+          <span className="truncate">{depois.m.tipo === 'chegada' || depois.m.tipo === 'parada' || depois.m.tipo === 'retorno' ? depois.m.tipo : depois.m.para === m.para ? '' : depois.m.para}</span>
         </div>
       )}
     </section>
@@ -91,14 +94,29 @@ function CartaoManobra() {
 }
 
 function Chegada() {
-  const { falta, feito, rua, semSinal } = useEstado((e) => e.painel);
+  const { falta, parada, feito, rua, semSinal } = useEstado((e) => e.painel);
   const fonte = useEstado((e) => e.fonte);
+  const feitas = useEstado((e) => e.feitas);
   const pausada = useEstado((e) => e.pausada);
   const rapidez = useEstado((e) => e.rapidez);
   if (!falta) return null;
   return (
-    <section aria-label="Chegada" className="vidro-fosco vidro-guia relative flex items-center gap-[0.4em] self-end overflow-hidden py-[0.55em] pr-[0.55em] pl-[1.1em] landscape:justify-self-end" style={{ gridArea: 'fim' }}>
+    <section aria-label="Chegada" className="vidro-fosco vidro-guia relative flex flex-wrap items-center gap-[0.4em] self-end overflow-hidden py-[0.55em] pr-[0.55em] pl-[1.1em] landscape:justify-self-end" style={{ gridArea: 'fim' }}>
       <span className="absolute inset-x-0 top-0 h-[0.22em] origin-left bg-azul" style={{ transform: `scaleX(${feito})` }} aria-hidden />
+      {parada && (
+        <span className="proxima-parada flex w-full items-center gap-[0.6em] border-b border-linha pb-[0.4em]">
+          <Ponto i={feitas} className="text-[1.05em]" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{parada.nome}</span>
+            <span className="block truncate text-[0.9em] tabular-nums text-tinta-2">
+              Parada às {horario(new Date(Date.now() + parada.segundos * 1000))}, {distancia(parada.metros)}
+            </span>
+          </span>
+          <button type="button" onClick={pularParada} className="so-no-celular min-h-[2.9em] rounded-full bg-realce px-[1.1em] font-medium active:scale-95">
+            Pular
+          </button>
+        </span>
+      )}
       <span className="min-w-0 flex-1 pr-[0.6em]">
         <span className="block text-[1.5em] leading-[1.15] font-semibold tracking-[-0.02em] tabular-nums">{horario(new Date(Date.now() + falta.segundos * 1000))}</span>
         <span className="block truncate tabular-nums text-tinta-2">
@@ -143,6 +161,9 @@ export function Direcao() {
         <BotaoRedondo aria-label={`Câmera: ${NOME_JEITO[jeito]}. Trocar`} onClick={trocarCamera} className="redondo">
           <Binoculars aria-hidden />
         </BotaoRedondo>
+        <BotaoRedondo aria-label="Escala do mapa" onClick={() => abrirJanela('escala')} className="redondo">
+          <Ruler aria-hidden />
+        </BotaoRedondo>
         {longe && (
           <BotaoRedondo aria-label="Centralizar no carro" onClick={recentrar} className="redondo entrar text-azul">
             <Focus aria-hidden />
@@ -167,6 +188,7 @@ export function Chegou() {
         <Botao onClick={encerrar} className="so-no-celular">
           Concluir
         </Botao>
+        <BotaoVaga className="so-no-celular" />
       </section>
     </div>
   );

@@ -1,9 +1,9 @@
 /** Procura ruas, números e lugares enquanto a pessoa digita. Tudo no aparelho, sem internet. */
-import { ArrowLeft, Clock, MapPin, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Clock, MapPin, Route, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Fechar, Lateral } from '../componentes/Lateral.tsx';
 import { ICONE, PERTO } from '../componentes/tipos.ts';
-import { fecharJanela, irPara, irParaNome, lugaresPerto, procurar, useEstado } from '../estado.ts';
+import { fecharJanela, irPara, irParaNome, lugaresPerto, planejarParadas, procurar, useEstado } from '../estado.ts';
 import type { Achado, Tipo } from '../rota/busca.ts';
 import { distancia } from '../rota/textos.ts';
 
@@ -12,6 +12,7 @@ const SUGESTOES = ['Parque Ibirapuera', 'Aeroporto de Congonhas', 'Mercado Munic
 
 export function Buscar() {
   const recentes = useEstado((e) => e.prefs.recentes);
+  const planejando = useEstado((e) => e.planejando);
   const [texto, setTexto] = useState('');
   const [tipo, setTipo] = useState<Tipo | null>(null);
   const [lista, setLista] = useState<Achado[] | null>(null);
@@ -34,7 +35,7 @@ export function Buscar() {
   const nomeTipo = PERTO.find((p) => p.tipo === tipo)?.nome;
   return (
     <Lateral
-      titulo="Para onde?"
+      titulo={planejando ? 'Adicionar lugar' : 'Para onde?'}
       alta
       aoFechar={fecharJanela}
       topo={
@@ -42,7 +43,13 @@ export function Buscar() {
           className="flex items-center gap-2 p-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (lista?.[0]) void irPara(lista[0]);
+            // a lista na tela pode ser de antes da última letra: procura de novo o que está escrito
+            const esta = ++vez.current;
+            void (tipo ? lugaresPerto(tipo) : procurar(texto)).then((l) => {
+              if (esta !== vez.current) return;
+              if (l[0] && !l[0].parecido) void irPara(l[0]);
+              else if (texto.trim()) setLista(l);
+            });
           }}
         >
           <span className="relative flex-1">
@@ -54,7 +61,7 @@ export function Buscar() {
                 setTipo(null);
                 setTexto(e.target.value);
               }}
-              placeholder="Rua, número ou lugar"
+              placeholder={planejando ? 'Adicionar rua ou lugar' : 'Rua, número ou lugar'}
               aria-label="Rua, número ou lugar"
               autoComplete="off"
               autoCorrect="off"
@@ -89,12 +96,13 @@ export function Buscar() {
       {lista ? (
         lista.length ? (
           <ul>
+            {lista[0].parecido && <li className="px-2 pt-1 pb-2 text-[14px] leading-5 text-tinta-2">Não achei exatamente isso. O mais parecido:</li>}
             {lista.map((a, i) => (
               <Linha key={`${a.nome}${a.x}${i}`} Icone={ICONE[a.tipo]} nome={a.nome} onde={a.onde} lado={distancia(a.dist)} aoTocar={() => void irPara(a)} />
             ))}
           </ul>
         ) : (
-          <p className="px-2 py-3 text-tinta-2">Nada com esse nome na Grande São Paulo. Tente só parte do nome, ou a rua.</p>
+          <p className="px-2 py-3 text-tinta-2">Este lugar não está no mapa do app, que funciona sem internet. Tente a rua e o número.</p>
         )
       ) : (
         <>
@@ -109,6 +117,13 @@ export function Buscar() {
               );
             })}
           </div>
+          {!planejando && (
+            <button type="button" onClick={planejarParadas} className="mb-2 flex min-h-13 w-full items-center gap-3 rounded-2xl bg-realce px-3 text-left font-medium active:bg-realce-2">
+              <Route size={20} strokeWidth={1.8} className="text-azul" aria-hidden />
+              <span className="flex-1">Viagem com paradas</span>
+              <ChevronRight size={18} className="text-tinta-3" aria-hidden />
+            </button>
+          )}
           <h3 className="px-2 pt-1 pb-0.5 text-[14px] font-medium text-tinta-2">{recentes.length ? 'Recentes' : 'Para experimentar'}</h3>
           <ul>
             {recentes.length

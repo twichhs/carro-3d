@@ -66,6 +66,7 @@ final class TelaDoMapa extends Screen {
             }
             case "chegou" -> {
                 b.addAction(principal("Concluir", "encerrar"));
+                if (pagina.vale("comGps")) b.addAction(botao(R.drawable.ic_vaga, "Estacionei", "estacionar"));
                 if (longe) b.addAction(centralizar);
             }
             default -> {

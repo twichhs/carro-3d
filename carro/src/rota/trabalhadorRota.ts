@@ -1,10 +1,10 @@
 /** Guarda a malha de ruas e o índice de lugares, e faz as contas pesadas fora da tela. */
-import { Busca } from './busca.ts';
+import { Busca, type Complemento } from './busca.ts';
 import { Calculadora } from './calcular.ts';
 import { faixa, type Radar, type TipoRadar } from './montar.ts';
 import { F, Malha } from './malha.ts';
 import type { Assunto, Perguntas, Tracado } from './perguntas.ts';
-import { planejar } from './planejar.ts';
+import { planejarViagem } from './planejar.ts';
 
 let malha: Malha;
 let conta: Calculadora;
@@ -19,10 +19,10 @@ async function baixar(url: string) {
 }
 
 async function iniciar(raiz: string) {
-  const [g, b, r] = await Promise.all([baixar(`${raiz}grafo.bin`).then((x) => x.arrayBuffer()), baixar(`${raiz}busca.bin`).then((x) => x.arrayBuffer()), baixar(`${raiz}radares.json`).then((x) => x.json() as Promise<{ data: string; radares: [number, number, number, number, number, number, number, string][] }>)]);
+  const [g, b, r, c] = await Promise.all([baixar(`${raiz}grafo.bin`).then((x) => x.arrayBuffer()), baixar(`${raiz}busca.bin`).then((x) => x.arrayBuffer()), baixar(`${raiz}radares.json`).then((x) => x.json() as Promise<{ data: string; radares: [number, number, number, number, number, number, number, string][] }>), baixar(`${raiz}complemento.json`).then((x) => x.json() as Promise<{ lugares: Complemento[] }>)]);
   malha = new Malha(g);
   conta = new Calculadora(malha);
-  busca = new Busca(b, malha);
+  busca = new Busca(b, malha, c.lugares);
   radares = r.radares.map(([x, y, rumo, dois, tipo, limite, , rua]) => ({ x, y, rumo: (rumo * Math.PI) / 180, doisSentidos: !!dois, tipo: tipo as TipoRadar, limite, rua }));
   return { radares, data: r.data };
 }
@@ -44,7 +44,7 @@ const responder: { [K in Assunto]: (p: Perguntas[K]['pede']) => Perguntas[K]['vo
   iniciar: ({ raiz }) => (pronto ??= iniciar(raiz)),
   procurar: ({ texto, aqui }) => busca.procurar(texto, aqui),
   perto: ({ tipo, aqui }) => busca.perto(tipo, aqui),
-  rota: ({ de, rumo, para, alternativa }) => planejar(malha, conta, radares, de, rumo, para, alternativa),
+  rota: ({ de, rumo, para, paradas, alternativa }) => planejarViagem(malha, conta, radares, de, rumo, [...paradas, para], alternativa),
   rua: ({ x, y, rumo }) => {
     const l = malha.perto(x, y, 45);
     let me: { nota: number; volta: Perguntas['rua']['volta'] } = { nota: Infinity, volta: null };
@@ -53,7 +53,8 @@ const responder: { [K in Assunto]: (p: Perguntas[K]['pede']) => Perguntas[K]['vo
       const k = rumo === null ? 1 : Math.cos(rumo - p.rumo);
       const contra = rumo === null ? !malha.pode(p.trecho, false) : k < 0;
       let nota = p.dist + (rumo === null ? 0 : (1 - Math.abs(k)) * 40) + (malha.pode(p.trecho, contra) ? 0 : 25) + ((f & F.classe) >= 8 ? 8 : 0);
-      if (f & F.tunel) nota += 12;
+      // parado, com GPS, ninguém está no túnel que passa embaixo
+      if (f & F.tunel || p.h < -1) nota += rumo === null ? 60 : 12;
       if (nota >= me.nota) continue;
       const sentido = p.rumo + (contra ? Math.PI : 0);
       const d = faixa(malha, p.trecho, contra, 0);

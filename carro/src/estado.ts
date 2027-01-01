@@ -3,13 +3,13 @@ import { useSyncExternalStore } from 'react';
 import type { AvisoNaTela } from 'comum/ui.tsx';
 import { ligarCelular, pintarBarras } from 'comum/celular.ts';
 import { Gps, type EstadoGps } from './gps.ts';
-import { ESCALAS, JEITOS, NOME_JEITO, type Caixa, type Margens, type NomeJeito } from './mundo/camera.ts';
-import { ajustarTema, BRANCO, PRETO } from './mundo/cores.ts';
+import { JEITOS, NOME_JEITO, type Caixa, type Margens, type NomeJeito } from './mundo/camera.ts';
+import { ajustarTema, BRANCO, PRETO, corDoTrecho } from './mundo/cores.ts';
 import { Mundo } from './mundo/mundo.ts';
 import { pinturaPorId } from './mundo/pinturas.ts';
 import { carro, celular, type Celular, type Posicao } from './nativo.ts';
-import { comRecente, gravarPreferencias, lerPreferencias, type Preferencias } from './preferencias.ts';
-import { Direcao, Percurso, type Lugar, type Painel } from './rota/dirigir.ts';
+import { comRecente, gravarPreferencias, lerPreferencias, MAXIMO_DE_PONTOS, type Preferencias } from './preferencias.ts';
+import { Direcao, Percurso, type Leitura, type Lugar, type Painel } from './rota/dirigir.ts';
 import { Guia } from './rota/guia.ts';
 import type { Radar, RadarNaRota, Rota } from './rota/montar.ts';
 import type { Destino } from './rota/planejar.ts';
@@ -17,7 +17,7 @@ import { acordarSom, tocar } from './som.ts';
 import { estaDeNoite } from './sol.ts';
 
 export type Fase = 'parado' | 'escolhendo' | 'guiando' | 'chegou';
-export type Janela = 'buscar' | 'cor' | 'sobre' | 'menu' | 'carro' | 'visual' | 'escala' | null;
+export type Janela = 'buscar' | 'cor' | 'sobre' | 'menu' | 'carro' | 'visual' | 'escala' | 'viagem' | 'vaga' | null;
 
 export interface Estado {
   /** a primeira imagem da cidade já apareceu */
@@ -28,6 +28,17 @@ export interface Estado {
   janela: Janela;
   painel: Painel;
   destino: Destino | null;
+  /** por onde ainda passar antes do destino */
+  paradas: Destino[];
+  /** por quantas paradas já passou, ou pulou, nesta viagem */
+  feitas: number;
+  /** a viagem que está sendo montada; o último é o destino */
+  plano: Destino[];
+  /** a busca escolhe um lugar para o plano, e não um destino */
+  planejando: boolean;
+  guardandoVaga: boolean;
+  /** onde a pessoa está, pelo GPS, sem encostar na rua */
+  aqui: { x: number; y: number } | null;
   rotas: Rota[];
   escolhida: number;
   calculando: boolean;
@@ -51,7 +62,7 @@ export interface Estado {
 const PAULISTA: Lugar = { x: -554.3, y: 4180.2, h: 0, rumo: (313 * Math.PI) / 180, v: 0, rampa: 0, volante: 0 };
 /** Parado, o carro aparece de frente, meio de lado; em pé, a tela é estreita e a câmera recua */
 const vitrine = (): [number, number, number] => (window.innerWidth > window.innerHeight ? [-2.52, 0.14, 0.08] : [-2.5, 0.17, 0.2]);
-const PAINEL_VAZIO: Painel = { kmh: 0, limite: 0, rua: '', manobra: null, depois: null, radar: null, falta: null, feito: 0, tunel: false, semSinal: false };
+const PAINEL_VAZIO: Painel = { kmh: 0, limite: 0, rua: '', manobra: null, depois: null, radar: null, falta: null, parada: null, feito: 0, tunel: false, semSinal: false };
 
 /** na tela do carro, quem diz se está escuro é o Android Auto, que sabe do farol e do ajuste da pessoa */
 let carroEscuro: boolean | null = null;
@@ -67,6 +78,12 @@ let estado: Estado = {
   janela: null,
   painel: { ...PAINEL_VAZIO, rua: 'Avenida Paulista' },
   destino: null,
+  paradas: [],
+  feitas: 0,
+  plano: [],
+  planejando: false,
+  guardandoVaga: false,
+  aqui: null,
   rotas: [],
   escolhida: 0,
   calculando: false,
@@ -107,8 +124,15 @@ let radares: Radar[] = [];
 const raiz = new URL(import.meta.env.BASE_URL, location.href).href;
 export const camera = () => mundo?.camera;
 
+/** a última posição, crua */
+let leitura: Leitura | null = null;
 const gps = new Gps(
   (l) => {
+    leitura = l;
+    if (estado.janela === 'vaga' || estado.guardandoVaga) {
+      definir({ aqui: { x: l.x, y: l.y } });
+      acordar();
+    }
     if (!mundo) return void (direcao.lugar = { ...direcao.lugar, x: l.x, y: l.y }); // só para a busca saber o que está perto
     if (!direcao.percurso && !mundo.cidade.temMapa(l.x, -l.y)) {
       gps.desligar();
@@ -141,6 +165,14 @@ direcao.aoEvento = (e) => {
     mundo?.camera.verDoAlto(null);
     mundo?.camera.olhar(...vitrine());
     soltarTela();
+  } else if (e === 'parada') {
+    const [feita, ...faltam] = estado.paradas;
+    if (estado.prefs.som) tocar('chegou');
+    definir({ paradas: faltam, feitas: estado.feitas + 1 });
+    direcao.paradasFeitas = 0;
+    if (direcao.percurso) direcao.percurso.rota.paradas = direcao.percurso.rota.paradas?.slice(1);
+    mundo?.marcas.mostrarParadas(faltam, estado.feitas);
+    if (feita) avisar(`Parada: ${feita.nome}. Depois, ${(faltam[0] ?? estado.destino!).nome}.`);
   } else if (e === 'fora') void recalcular();
   else if (e !== 'manobra' && estado.prefs.som) tocar(e);
 };
@@ -175,8 +207,9 @@ export function iniciar(canvas: HTMLCanvasElement) {
   m.usarTema(temaDe(estado.prefs, estado.noite));
   m.ritmo.modo = estado.prefs.leve;
   m.usarNomes(estado.prefs.nomes);
+  m.marcas.estacionado(estado.prefs.vaga);
   m.camera.jeito = JEITOS[estado.prefs.camera];
-  m.camera.escala = ESCALAS[estado.prefs.escala];
+  m.camera.escala = estado.prefs.escala;
   m.letreiros.tampado = () => [...document.querySelectorAll('.vidro-fosco')].map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]);
   medir();
   window.addEventListener('resize', medir);
@@ -226,6 +259,9 @@ let cochilo = 0;
 let andou = -Infinity;
 /** a escolha da escala está aberta, com o carro parado */
 let provava = false;
+/** o painel do carro estacionado está aberto, e quando a vista dele foi acertada */
+let achava = false;
+let ultimaVista = 0;
 export function acordar(ms = 1500) {
   acordadoAte = Math.max(acordadoAte, performance.now() + ms);
   if (cochilo) proximoQuadro(0);
@@ -266,10 +302,30 @@ function desenhar(agora: number) {
     } else if (fase === 'parado' && v <= 1.5) m.camera.olhar(...vitrine());
     acordar(4000);
   }
+  const achando = estado.janela === 'vaga' && fase === 'parado' ? estado.prefs.vaga : null;
+  if (!!achando !== achava) {
+    achava = !!achando;
+    if (!achando && fase === 'parado') m.camera.verDoAlto(null);
+    if (!achando) m.marcas.pessoa(null);
+    ultimaVista = 0;
+    acordar(4000);
+  }
   if (v > 0.05 || m.cidade.carregando || m.camera.voando || m.letreiros.mexendo || !estado.mundoPronto) acordar();
   if (agora > acordadoAte) return;
 
-  m.lugar = direcao.lugar;
+  // procurando o carro, ele fica desenhado na vaga, e quem anda no mapa é a pessoa
+  m.lugar = achando ? { ...direcao.lugar, x: achando.x, y: achando.y, h: 0, rampa: 0, v: 0 } : direcao.lugar;
+  if (achando) {
+    const eu = estado.aqui;
+    m.marcas.pessoa(eu && { ...eu, rumo: leitura?.rumo ?? null });
+    // enquanto a pessoa não mexe no mapa, a vista acompanha os dois
+    if (agora - ultimaVista > 2500 && !(ultimaVista && m.camera.olhandoEmVolta)) {
+      ultimaVista = agora;
+      const c = caixaEntre(achando, eu ?? achando);
+      const folga = 20 + Math.max(c.x2 - c.x1, c.z2 - c.z1) * 0.15; // o P e a seta não encostam na beirada
+      m.camera.verDoAlto({ x1: c.x1 - folga, x2: c.x2 + folga, z1: c.z1 - folga, z2: c.z2 + folga }, 130);
+    }
+  }
   if (fase === 'parado' && v > 1.5) {
     // começou a andar sem rota: a câmera vai para trás do carro e se afasta, para mostrar a rua
     if (agora - andou > 90_000) {
@@ -287,7 +343,7 @@ function desenhar(agora: number) {
   freando = a < -0.7 || (v < 0.2 && fase === 'guiando') ? 0.25 : freando - dt;
   const p = direcao.percurso;
   const manobra = p?.manobras(direcao.s)[0];
-  const perto = manobra && manobra.tipo !== 'chegada' && manobra.tipo !== 'rotatoria' && manobra.s - direcao.s < Math.max(45, v * 4.5);
+  const perto = manobra && manobra.tipo !== 'chegada' && manobra.tipo !== 'parada' && manobra.tipo !== 'rotatoria' && manobra.s - direcao.s < Math.max(45, v * 4.5);
   const pisca = (agora % 700) < 370;
   const tunel = !!p?.rua(direcao.s).tunel;
   m.luzes({ farol: estado.noite || tunel, freio: freando > 0, seta: perto && pisca ? manobra.lado : 0 });
@@ -336,10 +392,10 @@ let nAviso = 0;
 export const avisar = (texto: string, desfazer?: () => void) => definir({ aviso: { id: ++nAviso, texto, desfazer } });
 export const tirarAviso = () => definir({ aviso: null });
 
-export const abrirJanela = (janela: Janela) => definir({ janela });
+export const abrirJanela = (janela: Janela) => definir({ planejando: janela === 'buscar' && estado.janela === 'viagem', janela });
 export function fecharJanela() {
   if (estado.janela === 'escala' && !estado.prefs.viuEscala) mudarPrefs({ viuEscala: true });
-  definir({ janela: null });
+  definir({ janela: estado.janela === 'buscar' && estado.planejando ? 'viagem' : null, planejando: false });
 }
 
 export function mudarPrefs(p: Partial<Preferencias>) {
@@ -356,9 +412,10 @@ function usarPrefs(prefs: Preferencias) {
     mundo.camera.jeito = JEITOS[prefs.camera];
     if (!mundo.camera.livre) mundo.camera.zoom = mundo.camera.jeito.zoom;
   }
-  if (mundo) mundo.camera.escala = ESCALAS[prefs.escala];
+  if (mundo) mundo.camera.escala = prefs.escala;
   direcao.transito = prefs.tempo === 'transito';
   if (prefs.nomes !== antes.nomes) mundo?.usarNomes(prefs.nomes);
+  if (prefs.vaga !== antes.vaga) mundo?.marcas.estacionado(prefs.vaga);
   if (prefs.cor !== antes.cor) mundo?.pintar(pinturaPorId(prefs.cor));
   definir({ prefs, noite });
   barras();
@@ -401,17 +458,27 @@ export async function irParaNome(nome: string) {
 }
 
 let pedido = 0;
+const limpo = ({ nome, onde, x, y, rua }: Destino): Destino => ({ nome, onde, x, y, rua });
 export async function irPara(para: Destino) {
-  const d: Destino = { nome: para.nome, onde: para.onde, x: para.x, y: para.y, rua: para.rua };
-  if (estado.celular?.conectado) return mandarAoCarro(d);
+  const d = limpo(para);
+  if (estado.planejando) {
+    // da tela da rota, a parada nova entra antes do destino; montando do zero, vai para o fim da fila
+    const { plano, destino, fase } = estado;
+    const temFim = fase === 'escolhendo' && destino && plano.at(-1)?.x === destino.x && plano.at(-1)?.y === destino.y;
+    return definir({ plano: temFim ? [...plano.slice(0, -1), d, plano.at(-1)!] : [...plano, d], janela: 'viagem', planejando: false });
+  }
+  const paradas = (para.paradas ?? []).map(limpo);
+  const feitas = para.feitas ?? 0;
+  if (estado.celular?.conectado) return mandarAoCarro({ ...d, paradas });
   const este = ++pedido;
-  definir({ fase: 'escolhendo', janela: null, destino: d, rotas: [], escolhida: 0, calculando: true, doAlto: true });
+  definir({ fase: 'escolhendo', janela: null, destino: d, paradas, feitas, rotas: [], escolhida: 0, calculando: true, doAlto: true });
   mudarPrefs({ recentes: comRecente(estado.prefs.recentes, d) });
   mundo?.camera.verDoAlto(caixaEntre(direcao.lugar, d));
-  mundo?.marcas.destino({ ...d, h: 0 });
+  mundo?.marcas.destino({ ...d, h: 0 }, corDoFim());
+  mundo?.marcas.mostrarParadas(paradas, feitas);
   acordar(4000);
   try {
-    const rotas = await guia.perguntar('rota', { de: direcao.lugar, rumo: direcao.v > 1.5 || direcao.fonte === 'simulada' ? direcao.lugar.rumo : null, para: d, alternativa: true });
+    const rotas = await guia.perguntar('rota', { de: direcao.lugar, rumo: direcao.v > 1.5 || direcao.fonte === 'simulada' ? direcao.lugar.rumo : null, para: d, paradas, alternativa: !paradas.length });
     if (este !== pedido) return;
     if (!rotas.length) {
       cancelar();
@@ -436,11 +503,14 @@ export async function irPara(para: Destino) {
 export const duracoes = (r: Rota) => ({ livre: r.tempo, transito: new Percurso(r).falta(0, new Date()).segundos });
 const caixaEntre = (a: { x: number; y: number }, b: { x: number; y: number }): Caixa => ({ x1: Math.min(a.x, b.x), x2: Math.max(a.x, b.x), z1: Math.min(-a.y, -b.y), z2: Math.max(-a.y, -b.y) });
 
+/** o destino leva a cor do último trecho; sem paradas, é o alfinete vermelho de sempre */
+const corDoFim = () => (estado.paradas.length + estado.feitas ? corDoTrecho(estado.feitas + estado.paradas.length) : undefined);
+
 function mostrarRotas() {
   const { rotas, escolhida } = estado;
-  mundo?.fitas.mostrar(rotas, escolhida);
+  mundo?.fitas.mostrar(rotas, escolhida, estado.feitas);
   const l = rotas[escolhida].linha;
-  mundo?.marcas.destino({ x: l[l.length - 3], y: l[l.length - 2], h: l[l.length - 1] });
+  mundo?.marcas.destino({ x: l[l.length - 3], y: l[l.length - 2], h: l[l.length - 1] }, corDoFim());
   ultimosRadares = 0;
   acordar(4000);
 }
@@ -456,9 +526,10 @@ export function cancelar() {
   mundo?.fitas.limpar();
   mundo?.tuneis.mostrar(null);
   mundo?.marcas.destino(null);
+  mundo?.marcas.mostrarParadas([]);
   mundo?.camera.verDoAlto(null);
   ultimosRadares = 0;
-  definir({ fase: 'parado', rotas: [], destino: null, calculando: false, doAlto: false });
+  definir({ fase: 'parado', rotas: [], destino: null, paradas: [], feitas: 0, calculando: false, doAlto: false });
   acordar(4000);
 }
 
@@ -467,10 +538,13 @@ export function partir(fonte: 'simulada' | 'gps') {
   if (!rota || !mundo) return;
   acordarSom();
   segurarTela();
-  if (fonte === 'gps') gps.ligar();
+  if (fonte === 'gps') {
+    gps.ligar();
+    if (estado.prefs.vaga) mudarPrefs({ vaga: null }); // saiu com o carro: a vaga já era
+  }
   direcao.rapidez = 1;
   direcao.comecar(rota, fonte);
-  mundo.fitas.mostrar([rota], 0);
+  mundo.fitas.mostrar([rota], 0, estado.feitas);
   mundo.tuneis.mostrar(rota);
   mundo.camera.verDoAlto(null);
   mundo.camera.centrar();
@@ -492,16 +566,18 @@ export function encerrar() {
 let refazendo = false;
 /** A pessoa saiu do caminho: acha outro a partir de onde ela está */
 async function recalcular() {
-  const { destino } = estado;
+  const { destino, paradas } = estado;
   if (refazendo || !destino || !mundo) return;
   refazendo = true;
   definir({ calculando: true });
   try {
-    const l = direcao.ultimaLeitura ?? direcao.lugar;
-    const [rota] = await guia.perguntar('rota', { de: l, rumo: l.rumo, para: destino, alternativa: false });
+    const l = (estado.fonte === 'gps' && direcao.ultimaLeitura) || direcao.lugar;
+    const [rota] = await guia.perguntar('rota', { de: l, rumo: l.rumo, para: destino, paradas, alternativa: false });
     if (rota && estado.fase === 'guiando') {
-      direcao.comecar(rota, 'gps');
-      mundo.fitas.mostrar([rota], 0);
+      // uma parada pode ter sido feita enquanto a conta corria
+      rota.paradas = rota.paradas?.slice(paradas.length - estado.paradas.length);
+      direcao.comecar(rota, estado.fonte);
+      mundo.fitas.mostrar([rota], 0, estado.feitas);
       mundo.tuneis.mostrar(rota);
       definir({ rotas: [rota], escolhida: 0 });
     }
@@ -510,6 +586,74 @@ async function recalcular() {
   }
   refazendo = false;
   definir({ calculando: false });
+}
+
+/** Desiste da próxima parada e segue para a seguinte */
+export function pularParada() {
+  const [, ...paradas] = estado.paradas;
+  definir({ paradas, feitas: estado.feitas + 1 });
+  if (direcao.percurso) direcao.percurso.rota.paradas = direcao.percurso.rota.paradas?.slice(1);
+  mundo?.marcas.mostrarParadas(paradas, estado.feitas);
+  void recalcular();
+}
+
+/* ---------- viagem com paradas ---------- */
+
+/** Abre o plano: vazio, ou com a viagem que está na tela */
+export function planejarParadas() {
+  const { destino, paradas, fase, plano } = estado;
+  definir({ plano: fase === 'escolhendo' && destino ? [...paradas, destino] : plano, janela: 'viagem', planejando: false });
+}
+export const mudarPlano = (plano: Destino[]) => definir({ plano: plano.slice(0, MAXIMO_DE_PONTOS) });
+export async function tracarPlano() {
+  const { plano } = estado;
+  const fim = plano.at(-1);
+  if (!fim) return;
+  definir({ plano: [], planejando: false });
+  await irPara({ ...fim, paradas: plano.slice(0, -1) });
+}
+
+/* ---------- o carro estacionado ---------- */
+
+/** Guarda onde o carro ficou, com a melhor posição que o GPS der em alguns segundos */
+export async function estacionar() {
+  if (estado.guardandoVaga) return;
+  const antes = estado.prefs.vaga;
+  definir({ guardandoVaga: true });
+  if (estado.gps !== 'ligado') gps.ligar();
+  const inicio = performance.now();
+  let boa: Leitura | null = null;
+  // com sinal bom sai na hora; sem ele, espera melhorar um pouco
+  for (;;) {
+    const agora = performance.now();
+    if (leitura && agora - leitura.quando < 8000 && (!boa || leitura.precisao <= boa.precisao)) boa = leitura;
+    if ((boa && (boa.precisao <= 12 || agora - inicio > 6000)) || agora - inicio > 20_000 || estado.gps === 'negado' || estado.gps === 'indisponivel') break;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  if (!boa) {
+    definir({ guardandoVaga: false });
+    if (estado.gps !== 'negado' && estado.gps !== 'indisponivel') avisar('O GPS não achou onde você está. Perto da saída da garagem costuma funcionar.');
+    return;
+  }
+  const { x, y, precisao } = boa;
+  const rua = await guia.perguntar('rua', { x, y, rumo: null }).then(
+    (r) => r?.nome ?? '',
+    () => '',
+  );
+  definir({ guardandoVaga: false, aqui: { x, y } });
+  mudarPrefs({ vaga: { x, y, precisao, rua, quando: Date.now() } });
+  avisar(`Vaga guardada${rua ? `: ${rua}` : ''}.${precisao > 25 ? ` O GPS está fraco, com erro de uns ${Math.round(precisao)} m.` : ''}`, () => mudarPrefs({ vaga: antes }));
+}
+export function acharCarro() {
+  if (estado.gps !== 'ligado') gps.ligar();
+  definir({ janela: 'vaga', aqui: leitura && { x: leitura.x, y: leitura.y } });
+  acordar(4000);
+}
+export function esquecerVaga() {
+  const { vaga } = estado.prefs;
+  fecharJanela();
+  mudarPrefs({ vaga: null });
+  avisar('Vaga apagada.', () => mudarPrefs({ vaga }));
 }
 
 export function pausar() {
@@ -645,7 +789,8 @@ function voltar(): boolean {
 
 async function usarCelular(c: Celular) {
   const mudou = c.conectado !== estado.celular?.conectado;
-  const { fase, fonte, destino } = estado;
+  const { fase, fonte, paradas } = estado;
+  const destino = estado.destino && { ...estado.destino, paradas };
   definir({ celular: c });
   if (!mudou) return;
   if (c.conectado) {
@@ -657,7 +802,7 @@ async function usarCelular(c: Celular) {
 }
 
 async function mandarAoCarro(destino: Destino, partir = false) {
-  mudarPrefs({ recentes: comRecente(estado.prefs.recentes, destino) });
+  mudarPrefs({ recentes: comRecente(estado.prefs.recentes, limpo(destino)) });
   definir({ janela: null });
   try {
     await celular!.mandar({ destino, partir });

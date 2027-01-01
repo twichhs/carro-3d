@@ -6,6 +6,8 @@ import { Chegou, Direcao } from './telas/Direcao.tsx';
 import { EscalaDoMapa } from './telas/Escala.tsx';
 import { Inicio } from './telas/Inicio.tsx';
 import { CorDoCarro, MenuMais, Sobre } from './telas/Mais.tsx';
+import { AcharCarro } from './telas/Vaga.tsx';
+import { Viagem } from './telas/Viagem.tsx';
 import { Rotas } from './telas/Rotas.tsx';
 import { VisualDoMapa } from './telas/Visual.tsx';
 import { MapaNoCarro, UsarNoCarro } from './telas/UsarNoCarro.tsx';
@@ -36,6 +38,7 @@ export function App() {
         {janela === 'buscar' && <Buscar />}
         {janela === 'visual' && <VisualDoMapa />}
         {janela === 'escala' && <EscalaDoMapa />}
+        {janela === 'viagem' && <Viagem />}
         {recado}
       </>
     );
@@ -60,6 +63,8 @@ export function App() {
           {janela === 'cor' && <CorDoCarro />}
           {janela === 'visual' && <VisualDoMapa />}
           {janela === 'escala' && <EscalaDoMapa />}
+          {janela === 'viagem' && <Viagem />}
+          {janela === 'vaga' && <AcharCarro />}
           {janela === 'sobre' && <Sobre />}
           {janela === 'carro' && <UsarNoCarro />}
         </main>
@@ -77,7 +82,8 @@ function useMargens(quando: string) {
       const deitado = l > a;
       const m = { ...area, cima: Math.max(area.cima, faixaDoRelogio()) };
       const doAlto = { ...m }; // de cima, nada da rota pode ficar escondido
-      const caixa = document.querySelector('.lateral, .barra-cores')?.getBoundingClientRect();
+      const barra = document.querySelector('.painel ~ .barra-cores')?.getBoundingClientRect(); // na viagem, ela fica no lugar da chegada
+      const caixa = !barra && document.querySelector('.lateral, .barra-cores')?.getBoundingClientRect();
       if (caixa) {
         if (deitado) m.esquerda = doAlto.esquerda = caixa.right;
         else m.baixo = doAlto.baixo = a - caixa.top;
@@ -96,6 +102,7 @@ function useMargens(quando: string) {
             doAlto.esquerda = Math.max(doAlto.esquerda, r.right);
           }
         }
+        if (barra) m.baixo = doAlto.baixo = Math.max(m.baixo, a - barra.top);
       }
       usarMargens(m, doAlto);
     };

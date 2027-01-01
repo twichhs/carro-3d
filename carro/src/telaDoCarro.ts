@@ -1,6 +1,6 @@
 /** A página na tela do carro: obedece aos botões do Android Auto e conta a ele o que está acontecendo. */
 import { PERTO } from './componentes/tipos.ts';
-import { acordar, aproximar, avisar, camera, cancelar, comGpsDeNovo, encerrar, escolherRota, escurecer, irPara, ler, lugaresPerto, mudarPrefs, ouvir, partir, pausar, procurar, receberPosicao, recentrar, semGps, trocarCamera, trocarGps, trocarVista, usarArea } from './estado.ts';
+import { acordar, aproximar, avisar, camera, cancelar, comGpsDeNovo, encerrar, escolherRota, escurecer, estacionar, irPara, ler, lugaresPerto, mudarPrefs, ouvir, partir, pausar, procurar, receberPosicao, recentrar, semGps, trocarCamera, trocarGps, trocarVista, usarArea } from './estado.ts';
 import { carro, type Mensagem } from './nativo.ts';
 import type { Achado, Tipo } from './rota/busca.ts';
 import type { Destino } from './rota/planejar.ts';
@@ -22,6 +22,7 @@ const BOTOES: Record<string, () => void> = {
   outra: () => escolherRota((ler().escolhida + 1) % ler().rotas.length),
   cancelar,
   encerrar,
+  estacionar: () => void estacionar(),
   pausar,
   vista: trocarVista,
   camera: trocarCamera,
@@ -108,7 +109,7 @@ interface Linha {
   acao: { tipo: 'ir'; destino: Destino; partir: false } | { tipo: 'perto'; de: Tipo };
 }
 const para = (nome: string, detalhe: string, { nome: n, onde, x, y, rua }: Destino): Linha => ({ nome, detalhe, acao: { tipo: 'ir', destino: { nome: n, onde, x, y, rua }, partir: false } });
-const linhas = (l: Achado[]) => l.map((a) => para(a.nome, a.onde ? `${distancia(a.dist)}, ${a.onde}` : distancia(a.dist), a));
+const linhas = (l: Achado[]) => l.map((a) => para(a.nome, a.onde ? `${a.parecido ? 'Parecido: ' : ''}${distancia(a.dist)}, ${a.onde}` : distancia(a.dist), a));
 
 /** Antes de digitar: casa, trabalho, os últimos destinos e o que há por perto */
 function comeco(): Linha[] {
@@ -129,7 +130,7 @@ async function responder(numero: number, lista: Linha[] | Promise<Linha[]>) {
 
 let contado = '';
 function contar() {
-  const { fase, calculando, rotas, doAlto, prefs, longeDoCarro, fonte, pausada, gps, destino } = ler();
+  const { fase, calculando, rotas, doAlto, prefs, longeDoCarro, fonte, pausada, gps, destino, paradas, feitas } = ler();
   const agora = JSON.stringify({
     fase,
     calculando,
@@ -142,7 +143,8 @@ function contar() {
     casa: !!prefs.casa,
     trabalho: !!prefs.trabalho,
     comGps: gps === 'ligado',
-    destino,
+    // se a conexão cair, a viagem volta com as paradas que faltam
+    destino: destino && { ...destino, paradas, feitas },
   });
   if (agora !== contado) carro!.situacao((contado = agora));
 }

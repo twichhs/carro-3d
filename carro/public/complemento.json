@@ -1,0 +1,12 @@
+{
+  "fonte": "Prefeitura de São Paulo, lista de mercados, sacolões e centrais de abastecimento, lida em 31/12/2026: https://prefeitura.sp.gov.br/web/sesana/w/mercados-sacol%C3%B5es-e-centrais-de-abastecimento",
+  "obs": "Só o que falta no OpenStreetMap e cujo endereço o mapa sabe localizar. Sem número conhecido, o ponto fica no meio da rua.",
+  "lugares": [
+    { "tipo": "mercado", "nome": "Sacolão Municipal da Lapa", "endereco": "Rua Aristides Viadana, s/n", "rua": "Rua Aristides Viadana", "x": -5060, "y": 9032 },
+    { "tipo": "mercado", "nome": "Sacolão Municipal Jaguaré", "endereco": "Avenida General Mac Arthur, 1440", "rua": "Avenida General Mac Arthur", "x": -10629, "y": 5126 },
+    { "tipo": "mercado", "nome": "Sacolão Municipal João Moura", "endereco": "Rua Galeno de Almeida, 607", "rua": "Rua Galeno de Almeida", "x": -3204, "y": 5000 },
+    { "tipo": "mercado", "nome": "Sacolão City Jaraguá", "endereco": "Rua Cláudio Santoro, 482", "rua": "Rua Cláudio Santoro", "x": -8476, "y": 18052 },
+    { "tipo": "mercado", "nome": "Sacolão Municipal Jaraguá", "endereco": "Rua Marcela Alves de Cassia, 145", "rua": "Rua Marcela Alves de Cassia", "x": -11152, "y": 12324 },
+    { "tipo": "mercado", "nome": "Mercado Municipal do Tucuruvi", "endereco": "Avenida Nova Cantareira, 1686", "rua": "Avenida Nova Cantareira", "x": 3876, "y": 13164 }
+  ]
+}

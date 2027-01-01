@@ -33,6 +33,15 @@ export function duracao(seg: number): string {
 
 export const horario = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
+export function haQuanto(quando: number, agora = Date.now()): string {
+  const min = Math.round((agora - quando) / 60_000);
+  if (min < 1) return 'agora mesmo';
+  if (min < 60) return `há ${min} min`;
+  if (min < 24 * 60) return `há ${Math.round(min / 60)} h`;
+  const d = Math.round(min / 60 / 24);
+  return `há ${d} ${d > 1 ? 'dias' : 'dia'}`;
+}
+
 const ORDINAIS = ['', '1ª', '2ª', '3ª', '4ª', '5ª', '6ª', '7ª', '8ª', '9ª'];
 
 /** O que fazer, sem dizer onde: cabe numa linha */
@@ -53,6 +62,8 @@ export function acao(m: Manobra): string {
       return 'Faça o retorno';
     case 'rotatoria':
       return `Na rotatória, pegue a ${ORDINAIS[m.saida] ?? `${m.saida}ª`} saída`;
+    case 'parada':
+      return m.lado ? `Sua parada fica ${lado}` : 'Sua parada';
     case 'chegada':
       return m.lado ? `Seu destino fica ${lado}` : 'Você chegou';
   }
@@ -60,7 +71,7 @@ export function acao(m: Manobra): string {
 
 /** A frase inteira, para a lista de passos e para a voz */
 export function frase(m: Manobra): string {
-  if (m.tipo === 'chegada') return acao(m);
+  if (m.tipo === 'chegada' || m.tipo === 'parada') return acao(m);
   if (m.placa) return `${acao(m)}, sentido ${m.placa}`;
   if (!m.para) return acao(m);
   return m.tipo === 'rotatoria' || m.tipo === 'saida' ? `${acao(m)} para ${aRua(m.para)}` : `${acao(m)} ${naRua(m.para)}`;

@@ -24,7 +24,7 @@ export interface Perguntas {
   iniciar: { pede: { raiz: string }; volta: { radares: Radar[]; data: string } };
   procurar: { pede: { texto: string; aqui: Ponto }; volta: Achado[] };
   perto: { pede: { tipo: Tipo; aqui: Ponto }; volta: Achado[] };
-  rota: { pede: { de: Ponto; rumo: number | null; para: Destino; alternativa: boolean }; volta: Rota[] };
+  rota: { pede: { de: Ponto; rumo: number | null; para: Destino; paradas: Destino[]; alternativa: boolean }; volta: Rota[] };
   rua: { pede: Ponto & { rumo: number | null }; volta: RuaAqui | null };
   tracado: { pede: null; volta: Tracado };
 }

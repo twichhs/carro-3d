@@ -73,22 +73,14 @@ export const NOME_JEITO: Record<NomeJeito, string> = { padrao: 'Padrão', longa:
 /** Parado, a câmera é outra: perto do carro, para vê-lo */
 const PARADO: Jeito = { zoom: 0.7, longe: 150, inclina: 0.74, deitada: 46, emPe: 60, frente: 30, corre: 0, predios: 1, alcance: 1, adiante: 0.36, placas: 1 };
 
-/** O tamanho das coisas na tela, à escolha da pessoa. Vale para as três câmeras. */
-export interface Escala {
-  /** a distância da câmera, em relação à do jeito: maior, mais cidade cabe e mais devagar a rua passa */
-  recuo: number;
-  /** a abertura da lente, também em relação à do jeito */
-  lente: number;
-  /** o menor tamanho do carro na tela, em pontos */
-  icone: number;
-}
-export type NomeEscala = 'reduzida' | 'padrao' | 'ampliada';
-export const ESCALAS: Record<NomeEscala, Escala> = {
-  reduzida: { recuo: 1.32, lente: 1, icone: 28 },
-  padrao: { recuo: 1, lente: 1, icone: 30 },
-  ampliada: { recuo: 0.66, lente: 1.12, icone: 36 },
-};
-const NATURAL: Escala = { recuo: 1, lente: 1, icone: 30 };
+/**
+ * A escala do mapa: 1 é a natural, 2 é tudo com o dobro do tamanho. Ela não mexe na câmera nem no carro, que ficam
+ * iguais na tela: só a cidade cresce ou encolhe em volta dele. Chegar perto e afastar é trabalho do zoom e dos jeitos.
+ */
+export const ESCALA_MIN = 0.5;
+export const ESCALA_MAX = 2;
+/** o menor tamanho do carro na tela, em pontos */
+const ICONE = 30;
 /** no túnel, a que distância do carro ela fica, em metros */
 const NO_TUNEL = 18;
 
@@ -98,8 +90,10 @@ export class Camera {
   zoom = 0.3;
   /** o jeito escolhido para a viagem, e o deste instante, que vai mudando aos poucos até ele */
   jeito = JEITOS.padrao;
-  escala = ESCALAS.padrao;
-  agora: Jeito & Escala = { ...PARADO, ...NATURAL };
+  escala = 1;
+  agora: Jeito & { escala: number } = { ...PARADO, escala: 1 };
+  /** a escala de verdade neste quadro: no túnel e na vista do alto ela volta a 1 */
+  mapa = 1;
   private zoomAgora = 0.3;
   /** o zoom de verdade neste quadro: no túnel ela chega mais perto do que foi pedido */
   zoomReal = 0.3;
@@ -129,6 +123,8 @@ export class Camera {
   calma = false;
 
   private caixa: Caixa | null = null;
+  /** a menor altura da vista do alto, em metros */
+  private minimo = 420;
   private noAlto = false;
   private voo = 0;
   private passeio = { x: 0, z: 0, k: 1 };
@@ -147,9 +143,7 @@ export class Camera {
   /** em pé, a tela é estreita: abre o ângulo para caber a rua */
   private abrir() {
     const j = this.agora;
-    const comum = this.comum;
-    const fov = 2 * Math.atan(Math.tan(((this.tela.l > this.tela.a ? j.deitada : j.emPe) * Math.PI) / 360) * j.lente) * (180 / Math.PI);
-    this.camera.fov = lerp(fov, comum, suaveS(this.aperto));
+    this.camera.fov = lerp(this.tela.l > this.tela.a ? j.deitada : j.emPe, this.comum, suaveS(this.aperto));
   }
   private get comum() {
     return this.tela.l > this.tela.a ? PARADO.deitada : PARADO.emPe;
@@ -158,9 +152,16 @@ export class Camera {
   get vista() {
     return this.altura * Math.min(1, Math.tan((this.camera.fov * Math.PI) / 360) / Math.tan((this.comum * Math.PI) / 360));
   }
-  /** O carro nunca fica menor que isto, em metros: de longe ele vira um ícone, mas continua fácil de achar */
-  get carroMinimo() {
-    return this.agora.icone * this.porPonto * this.ateCarro * (1 - suaveS(this.voo));
+  /**
+   * Quantas vezes maior que o de verdade desenhar o carro. De longe ele cresce, para não virar um pontinho;
+   * e desfaz a escala do mapa, para ficar do mesmo tamanho na tela enquanto a cidade muda em volta.
+   */
+  get tamanhoDoCarro() {
+    return clamp((ICONE * this.porPonto * this.ateCarro * this.mapa * (1 - suaveS(this.voo))) / 4.55, 1, 3) / this.mapa;
+  }
+  /** 0 atrás do carro, 1 na vista do alto */
+  get subiu() {
+    return this.voo;
   }
   /** metros por ponto da tela, a um metro da câmera */
   get porPonto() {
@@ -168,9 +169,10 @@ export class Camera {
   }
 
   /** Sobe para mostrar esta parte da cidade; sem ela, desce para o carro */
-  verDoAlto(c: Caixa | null) {
+  verDoAlto(c: Caixa | null, minimo = 420) {
     if (c) {
       this.caixa = c;
+      this.minimo = minimo;
       this.passeio = { x: 0, z: 0, k: 1 };
     }
     this.noAlto = !!c;
@@ -245,11 +247,12 @@ export class Camera {
   quadro(dt: number, a: Alvo) {
     const suave = (k: number) => 1 - Math.exp(-dt * k);
     // parada, a vista é sempre a mesma; andando, é a que a pessoa escolheu
-    const quer = this.livre ? { ...PARADO, ...NATURAL } : { ...this.jeito, ...this.escala };
+    const quer = this.livre ? { ...PARADO, escala: 1 } : { ...this.jeito, escala: this.escala };
     const muda = this.assentou || this.calma ? 1 : suave(2.6);
     this.vCalma += (Math.min(a.v, 34) - this.vCalma) * (this.assentou ? 1 : suave(0.3));
     this.assentou = false;
-    for (const k of Object.keys(quer) as (keyof typeof quer)[]) this.agora[k] += (quer[k] - this.agora[k]) * muda;
+    // a escala segue o dedo na barra; a câmera, essa vai com calma
+    for (const k of Object.keys(quer) as (keyof typeof quer)[]) this.agora[k] += (quer[k] - this.agora[k]) * (k === 'escala' ? Math.max(muda, suave(9)) : muda);
     this.abrir();
     const j = this.agora;
     if (this.rumo === null) [this.rumo, this.aperto] = [a.rumo, a.fechado ? 1 : 0];
@@ -280,7 +283,7 @@ export class Camera {
     }
 
     // ---------- atrás do carro ----------
-    let dist = 6.4 * (j.longe / 6.4) ** z * (1 + this.vCalma * j.corre) * lerp(j.recuo, 1, aperto);
+    let dist = 6.4 * (j.longe / 6.4) ** z * (1 + this.vCalma * j.corre);
     let altura = clamp(0.1 + j.inclina * z ** 2 + this.sobe, 0.03, 1.5);
     let ang = this.rumo + Math.PI + this.giro;
     const { l, a: h } = this.tela;
@@ -305,7 +308,7 @@ export class Camera {
       const m = this.margensDoAlto;
       const livreL = Math.max(120, l - m.esquerda - m.direita);
       const livreA = Math.max(120, h - m.cima - m.baixo);
-      const longe = Math.max(420, (Math.max((c.x2 - c.x1) / livreL, (c.z2 - c.z1) / livreA) * h * 1.16) / (2 * t)) / this.passeio.k;
+      const longe = Math.max(this.minimo, (Math.max((c.x2 - c.x1) / livreL, (c.z2 - c.z1) / livreA) * h * 1.16) / (2 * t)) / this.passeio.k;
       const d = Math.exp(lerp(Math.log(dist), Math.log(longe), k));
       // o alvo só anda bastante quando a câmera já está alta: assim o carro não foge da tela na subida
       const w = longe > dist * 1.05 ? clamp((d - dist) / (longe - dist), 0, 1) : k;
@@ -321,14 +324,18 @@ export class Camera {
     // embaixo do teto do túnel, descendo aos poucos até ele
     if (this.voo === 0) y = lerp(y, Math.min(y, a.h + 4.3), aperto);
     c.position.set(p.x + Math.sin(ang) * Math.cos(altura) * dist, y, p.z + Math.cos(ang) * Math.cos(altura) * dist);
-    this.altura = c.position.y;
-    this.distancia = dist;
-    this.recuo = Math.hypot(c.position.x - a.x, c.position.z - a.z);
-    this.ateCarro = Math.hypot(this.recuo, c.position.y - a.h);
     c.up.set(altura > 1.3 ? -Math.sin(ang) : 0, 1, altura > 1.3 ? -Math.cos(ang) : 0);
     c.lookAt(p);
+    // Crescer a cidade em volta do carro dá a mesma imagem que encolher a câmera e o carro dentro dela, sem girar nada.
+    // Assim o mapa continua em metros, e rota, placas e distâncias não precisam saber da escala.
+    this.mapa = j.escala ** ((1 - aperto) * (1 - suaveS(this.voo)));
+    c.position.set(a.x + (c.position.x - a.x) / this.mapa, a.h + (c.position.y - a.h) / this.mapa, a.z + (c.position.z - a.z) / this.mapa);
+    this.altura = c.position.y;
+    this.distancia = dist / this.mapa;
+    this.recuo = Math.hypot(c.position.x - a.x, c.position.z - a.z);
+    this.ateCarro = Math.hypot(this.recuo, c.position.y - a.h);
     // na rampa a câmera passa rente ao chão: enxerga mais de perto, para ele não ser cortado
-    c.near = a.fechado && this.altura < 20 ? 0.1 : Math.max(0.4, (this.altura - 260) * 0.5);
+    c.near = a.fechado && this.altura < 20 ? 0.1 : Math.max(0.4 / Math.max(1, this.mapa), (this.altura - 260) * 0.5);
     c.far = Math.max(12000, this.altura * 5);
     this.desvio.x += (mx - this.desvio.x) * suave(4);
     this.desvio.y += (my - this.desvio.y) * suave(4);

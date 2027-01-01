@@ -2,7 +2,7 @@
 import { menorArco, type Calculadora, type Passo } from './calcular.ts';
 import { F, type Malha } from './malha.ts';
 
-export type TipoManobra = 'leve' | 'vire' | 'forte' | 'retorno' | 'rotatoria' | 'saida' | 'mantenha' | 'chegada';
+export type TipoManobra = 'leve' | 'vire' | 'forte' | 'retorno' | 'rotatoria' | 'saida' | 'mantenha' | 'parada' | 'chegada';
 
 export interface Manobra {
   tipo: TipoManobra;
@@ -63,6 +63,8 @@ export interface Rota {
   tempo: number;
   /** as ruas principais, para dizer por onde vai */
   via: string[];
+  /** onde ficam as paradas do meio do caminho, em metros desde a partida */
+  paradas?: { s: number; nome: string; x: number; y: number }[];
 }
 
 const PASSO = 2.5;

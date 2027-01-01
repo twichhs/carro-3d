@@ -5,6 +5,13 @@ export type Brilho = 'total' | 'medio' | 'baixo';
 /** o quanto os prédios ou as ruas se destacam do fundo */
 export type Forca = 'suave' | 'normal' | 'forte';
 
+/**
+ * A cor de cada trecho de uma viagem com paradas, na ordem; a primeira é a da rota comum. Ficam de fora o âmbar e o
+ * vermelho, que na rota querem dizer radar, e os tons claros, porque o número da parada é escrito em branco por cima.
+ */
+export const CORES_DA_ROTA = ['#2f7dff', '#15924a', '#d6338f', '#8250df', '#0b8ea3', '#8a6d3b'];
+export const corDoTrecho = (i: number) => CORES_DA_ROTA[i % CORES_DA_ROTA.length];
+
 export interface Tema {
   /** fundo preto */
   noite: boolean;

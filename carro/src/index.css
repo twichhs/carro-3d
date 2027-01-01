@@ -100,6 +100,10 @@ body {
   .aviso-carro.guiando {
     bottom: calc(12.5rem + var(--baixo));
   }
+  /* a próxima parada deixa a chegada mais alta, e a velocidade sobe junto */
+  body:has(.proxima-parada) .aviso-carro.guiando {
+    bottom: calc(16.75rem + var(--baixo));
+  }
   .aviso-carro.na-folha {
     top: calc(12px + var(--cima));
     bottom: auto;
@@ -266,6 +270,15 @@ body {
     width: 400px;
     max-width: calc(100vw - 1.5rem);
   }
+  /* na viagem, por cima da chegada: a velocidade e o carro continuam à vista */
+  .painel ~ .barra-cores {
+    right: 0.75rem;
+    left: auto;
+  }
+}
+/* a barra ocupa o lugar da chegada; ela continua medida, para o carro não sair do lugar */
+.painel:has(~ .barra-cores) > [aria-label='Chegada'] {
+  visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
   .menu-carro {

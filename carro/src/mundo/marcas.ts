@@ -1,7 +1,7 @@
 /** Placas de radar, o alfinete do destino e o ponto azul de onde o carro está. Nunca ficam pequenas demais para ler. */
 import { CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from 'three';
 import type { Radar, TipoRadar } from '../rota/montar.ts';
-import type { Tema } from './cores.ts';
+import { corDoTrecho, type Tema } from './cores.ts';
 import { uMapa, uPonto } from './materiais.ts';
 import { ORDEM } from './ordem.ts';
 
@@ -83,14 +83,14 @@ const placa = (limite: number, tipo: TipoRadar) =>
     g.fillText(String(limite), 64, 68);
   });
 
-const alfinete = () =>
+const alfinete = (cor: string) =>
   desenho(128, 160, (g) => {
     g.beginPath();
     g.moveTo(64, 156);
     g.bezierCurveTo(52, 118, 12, 100, 12, 60);
     g.arc(64, 60, 52, Math.PI, 0);
     g.bezierCurveTo(116, 100, 76, 118, 64, 156);
-    g.fillStyle = '#e5383b';
+    g.fillStyle = cor;
     g.fill();
     g.lineWidth = 6;
     g.strokeStyle = '#fff';
@@ -99,6 +99,30 @@ const alfinete = () =>
     g.arc(64, 60, 20, 0, 7);
     g.fillStyle = '#fff';
     g.fill();
+  });
+
+/** uma bolinha com um texto curto: o número da parada, ou o P de onde o carro ficou */
+const etiqueta = (texto: string, cor: string) =>
+  desenho(128, 160, (g) => {
+    g.beginPath();
+    g.moveTo(64, 156);
+    g.lineTo(40, 108);
+    g.lineTo(88, 108);
+    g.closePath();
+    g.fillStyle = '#fff';
+    g.fill();
+    g.beginPath();
+    g.arc(64, 62, 56, 0, 7);
+    g.fillStyle = cor;
+    g.fill();
+    g.lineWidth = 8;
+    g.strokeStyle = '#fff';
+    g.stroke();
+    g.fillStyle = '#fff';
+    g.font = '700 70px "Inter Variable", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(texto, 64, 67);
   });
 
 const seta = () =>
@@ -148,12 +172,20 @@ export class Marcas {
   private radares = new Map<Radar, { peca: Mesh; marca: Marca; h: number }>();
   private fixos: Marca[] = [];
   private aqui: Marca;
+  private eu: Marca;
+  private vaga: Marca;
+  private paradas: Marca[] = [];
+  /** a pessoa a pé: o lugar e, se o GPS souber, para onde vai, em radianos a partir do norte */
+  private rumoDaPessoa = 0;
   private cima = new Vector3();
   private doCaminho = new Set<Radar>();
 
   constructor() {
     this.aqui = this.nova(seta(), 4, 0, 34, 0.5, ORDEM.mapa + 8);
     this.aqui.sprite.visible = false;
+    this.eu = this.nova(seta(), 4, 34, 34, 0.5, ORDEM.mapa + 10, 34);
+    this.vaga = this.nova(etiqueta('P', '#2563eb'), 5, 34, 42, 0.02, ORDEM.mapa + 9, 44);
+    this.eu.sprite.visible = this.vaga.sprite.visible = false;
   }
 
   private nova(t: CanvasTexture, metros: number, pontos: number, noMapa: number, base: number, ordem: number, teto = 1e9): Marca {
@@ -168,13 +200,40 @@ export class Marcas {
     matPoste.color.set(t.noite ? '#7b8699' : '#6b7686');
   }
 
-  destino(onde: { x: number; y: number; h: number } | null) {
-    for (const m of this.fixos) this.grupo.remove(m.sprite);
+  /** `cor`: a do último trecho, numa viagem com paradas */
+  destino(onde: { x: number; y: number; h: number } | null, cor = '#e5383b') {
+    for (const m of this.fixos) this.tirar(m);
     this.fixos = [];
     if (!onde) return;
-    const m = this.nova(alfinete(), 5, 30, 38, 0.02, ORDEM.mapa + 9, 58);
+    const m = this.nova(alfinete(cor), 5, 30, 38, 0.02, ORDEM.mapa + 9, 58);
     m.sprite.position.set(onde.x, onde.h + 2.6, -onde.y);
     this.fixos.push(m);
+  }
+
+  private tirar(m: Marca) {
+    this.grupo.remove(m.sprite);
+    m.sprite.material.map?.dispose();
+    m.sprite.material.dispose();
+  }
+
+  /** As paradas que ainda faltam, com o número e a cor de cada uma, que não mudam quando se passa por outra */
+  mostrarParadas(l: { x: number; y: number }[], feitas = 0) {
+    for (const m of this.paradas) this.tirar(m);
+    this.paradas = l.map((p, i) => {
+      const m = this.nova(etiqueta(String(feitas + i + 1), corDoTrecho(feitas + i)), 5, 28, 34, 0.02, ORDEM.mapa + 9, 48);
+      m.sprite.position.set(p.x, 2.6, -p.y);
+      return m;
+    });
+  }
+  estacionado(onde: { x: number; y: number } | null) {
+    this.vaga.sprite.visible = !!onde;
+    if (onde) this.vaga.sprite.position.set(onde.x, 2.2, -onde.y);
+  }
+  pessoa(onde: { x: number; y: number; rumo: number | null } | null) {
+    this.eu.sprite.visible = !!onde;
+    if (!onde) return;
+    this.eu.sprite.position.set(onde.x, 0.5, -onde.y);
+    this.rumoDaPessoa = onde.rumo ?? this.rumoDaPessoa;
   }
 
   /** Quais radares desenhar: os da rota sempre; os outros, só perto do carro */
@@ -230,12 +289,20 @@ export class Marcas {
       const d = medir(m);
       m.sprite.visible = alto > 0.5 || d < 1200;
     }
+    for (const m of this.paradas) medir(m);
+    if (this.vaga.sprite.visible) medir(this.vaga);
+    if (this.eu.sprite.visible) {
+      medir(this.eu);
+      const cima = this.cima.set(0, 1, 0).applyQuaternion(cam.quaternion);
+      this.eu.sprite.material.rotation = Math.atan2(cima.x, -cima.z) - this.rumoDaPessoa;
+    }
     // visto de longe o carro vira um pontinho: a seta toma o lugar dele
     const a = this.aqui;
     a.sprite.position.set(carro.x, carro.h, carro.z);
     const ponto = uPonto.value * a.sprite.position.distanceTo(cam.position);
     const forca = Math.min(1, Math.max(0, (22 - carro.comprimento / ponto) / 6));
-    a.sprite.visible = forca > 0;
+    // com a pessoa no mapa, a seta é ela; o carro é o P
+    a.sprite.visible = forca > 0 && !this.eu.sprite.visible;
     if (a.sprite.visible) {
       const cima = this.cima.set(0, 1, 0).applyQuaternion(cam.quaternion);
       a.sprite.material.rotation = Math.atan2(cima.x, -cima.z) - carro.rumo;

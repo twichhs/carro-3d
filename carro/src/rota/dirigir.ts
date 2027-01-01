@@ -75,6 +75,12 @@ export class Percurso {
   ritmo(s: number) {
     return this.valor(this.rota.v, s);
   }
+  /** quanto falta até um ponto do caminho; o trânsito entra na mesma proporção do resto da viagem */
+  ateLa(s: number, ate: number, quando?: Date) {
+    const [t, fim] = [this.valor(this.rota.t, s), this.valor(this.rota.t, ate)];
+    const livre = this.rota.tempo - t;
+    return { metros: max(0, ate - s), segundos: livre > 0 ? (this.falta(s, quando).segundos * max(0, fim - t)) / livre : 0 };
+  }
   private pedacos: Pedacos | null = null;
   /** `quando`: saindo a esta hora, com o trânsito de costume; sem ela, a conta é com a rua livre */
   falta(s: number, quando?: Date) {
@@ -128,6 +134,8 @@ export interface Painel {
   depois: { m: Manobra; dist: number } | null;
   radar: NoRadar | null;
   falta: { metros: number; segundos: number } | null;
+  /** a próxima parada, antes do destino */
+  parada: { nome: string; metros: number; segundos: number } | null;
   /** 0 a 1 do caminho */
   feito: number;
   tunel: boolean;
@@ -137,7 +145,7 @@ export interface Painel {
 /** A partir de quantos metros o radar aparece: uns 14 segundos antes, nunca menos de 250 m */
 export const alcanceDoRadar = (v: number) => min(700, max(250, v * 14));
 
-export type Evento = 'radar' | 'acima' | 'manobra' | 'chegou' | 'fora';
+export type Evento = 'radar' | 'acima' | 'manobra' | 'parada' | 'chegou' | 'fora';
 
 export class Direcao {
   percurso: Percurso | null = null;
@@ -162,6 +170,8 @@ export class Direcao {
   private falado: Manobra | null = null;
   private apito = 0;
   private terminou = false;
+  /** por quantas paradas já se passou nesta rota */
+  paradasFeitas = 0;
 
   constructor(lugar: Lugar) {
     this.lugar = lugar;
@@ -174,6 +184,7 @@ export class Direcao {
     this.sLido = 0;
     this.fora = this.atras = 0;
     this.terminou = false;
+    this.paradasFeitas = 0;
     this.pausada = false;
     this.avisado = this.falado = null;
     if (fonte === 'simulada') this.v = 0;
@@ -192,6 +203,9 @@ export class Direcao {
     this.leitura = l;
     const p = this.percurso;
     if (!p || this.fonte !== 'gps') return;
+    // parou ali perto, num estacionamento ou na rua do lado: a parada está feita, mesmo sem passar na porta
+    const d = this.paradaAgora;
+    if (d && l.v < 1.5 && l.precisao < 60 && hypot(l.x - d.x, l.y - d.y) < 130) this.fazerParada();
     const a = p.encaixar(l.x, l.y, l.v > 1 ? l.rumo : null, this.sLido - 40, this.sLido + 260 + l.v * 6, this.s);
     if (a.dist < max(32, l.precisao * 1.3 + 12)) {
       this.fora = 0;
@@ -270,7 +284,17 @@ export class Direcao {
     };
   }
 
+  get paradaAgora() {
+    return this.percurso?.rota.paradas?.[this.paradasFeitas] ?? null;
+  }
+  private fazerParada() {
+    this.paradasFeitas++;
+    this.aoEvento('parada');
+  }
+
   private conferirChegada(folga: number) {
+    const d = this.paradaAgora;
+    if (d && d.s - this.s <= folga) this.fazerParada();
     if (this.terminou || this.percurso!.rota.total - this.s > folga) return;
     this.terminou = true;
     this.aoEvento('chegou');
@@ -316,7 +340,7 @@ export class Direcao {
       }
     }
     const m = this.percurso?.manobras(this.s)[0];
-    if (m && m !== this.falado && m.s - this.s < max(60, this.v * 6) && m.tipo !== 'chegada') {
+    if (m && m !== this.falado && m.s - this.s < max(60, this.v * 6) && m.tipo !== 'chegada' && m.tipo !== 'parada') {
       this.falado = m;
       this.aoEvento('manobra');
     }
@@ -326,16 +350,19 @@ export class Direcao {
     const p = this.percurso;
     const kmh = Math.round(this.v * 3.6);
     const base = { kmh, radar: this.noRadar, semSinal: this.fonte === 'gps' && this.calado(agora) > 6 };
-    if (!p) return { ...base, limite: this.rua?.limite ?? 0, rua: this.rua?.nome ?? '', manobra: null, depois: null, falta: null, feito: 0, tunel: false };
+    if (!p) return { ...base, limite: this.rua?.limite ?? 0, rua: this.rua?.nome ?? '', manobra: null, depois: null, falta: null, parada: null, feito: 0, tunel: false };
     const rua = p.rua(this.s);
     const [a, b] = p.manobras(this.s);
+    const d = this.paradaAgora;
+    const quando = this.transito ? new Date() : undefined;
     return {
       ...base,
       limite: rua.limite,
       rua: rua.nome,
       manobra: a ? { m: a, dist: max(0, a.s - this.s) } : null,
       depois: b && b.s - a.s < 260 ? { m: b, dist: b.s - a.s } : null,
-      falta: p.falta(this.s, this.transito ? new Date() : undefined),
+      falta: p.falta(this.s, quando),
+      parada: d ? { nome: d.nome, ...p.ateLa(this.s, d.s, quando) } : null,
       feito: this.s / p.rota.total,
       tunel: rua.tunel,
       semSinal: base.semSinal && !rua.tunel,

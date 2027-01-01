@@ -19,7 +19,7 @@ const traco = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', st
 export function Seta({ manobra: m, className }: { manobra: Manobra; className?: string }) {
   const limite = (v: number, max: number) => Math.max(-max, Math.min(max, v));
   let desenho;
-  if (m.tipo === 'chegada') {
+  if (m.tipo === 'chegada' || m.tipo === 'parada') {
     desenho = (
       <>
         <path d="M24 44C21 35 10 30 10 19a14 14 0 0 1 28 0c0 11-11 16-14 25Z" {...traco} strokeWidth={4.6} />

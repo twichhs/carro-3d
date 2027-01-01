@@ -1,8 +1,20 @@
-/** A rota desenhada no chão: uma fita azul na faixa do carro, que fica âmbar perto do radar. */
+/** A rota desenhada no chão: uma fita na faixa do carro, que fica âmbar perto do radar. Com paradas, cada trecho tem a sua cor. */
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, GreaterDepth, Group, LessEqualDepth, Mesh, ShaderMaterial, Vector3 } from 'three';
 import type { Rota } from '../rota/montar.ts';
+import { CORES_DA_ROTA, corDoTrecho } from './cores.ts';
 import { comuns, mistura, uMapa, uPonto } from './materiais.ts';
 import { ORDEM } from './ordem.ts';
+
+const N = CORES_DA_ROTA.length;
+/** onde cada trecho acaba, em metros desde a partida, e a cor dele */
+const trechos = { uAte: { value: new Array<number>(N).fill(1e9) }, uCores: { value: CORES_DA_ROTA.map((c) => new Color(c)) } };
+const COR_DO_TRECHO = /* glsl */ `
+  uniform float uAte[${N}];
+  uniform vec3 uCores[${N}];
+  vec3 corDoTrecho(float s) {
+    for (int i = 0; i < ${N - 1}; i++) if (s <= uAte[i]) return uCores[i];
+    return uCores[${N - 1}];
+  }`;
 
 const VERTICE = /* glsl */ `
   attribute vec4 aLado; // para a direita (x, z), qual borda, metros desde a partida
@@ -26,17 +38,18 @@ const PUXAR_PARA_CIMA = /* glsl */ `
 /** `alta`: em viaduto, com profundidade. `escondida`: só a parte que um prédio tapa, bem apagada */
 const naRua = (alta: boolean, escondida = false) =>
   new ShaderMaterial({
-    uniforms: { ...comuns, uMapa, uLargura: { value: 1.35 }, uMinimo: { value: 2.8 }, uS: { value: 0 }, uForca: { value: escondida ? 0.3 : 1 }, uRadar: { value: new Vector3(-1, -1, 0) }, uCor: { value: new Color('#2f7dff') } },
+    uniforms: { ...comuns, ...trechos, uMapa, uLargura: { value: 1.35 }, uMinimo: { value: 2.8 }, uS: { value: 0 }, uForca: { value: escondida ? 0.3 : 1 }, uRadar: { value: new Vector3(-1, -1, 0) } },
     vertexShader: VERTICE.replace('PUXAR', alta ? PUXAR_PARA_CIMA : ''),
     fragmentShader: /* glsl */ `
+      ${COR_DO_TRECHO}
       uniform float uS, uAlcance, uAltura, uMapa, uForca;
-      uniform vec3 uRadar, uCor, uFundo;
+      uniform vec3 uRadar, uFundo;
       varying float vS, vL, vD, vMeia;
       void main() {
         float adiante = vS - uS;
         if (adiante < 1.) discard;
         float b = fwidth(vL) * 1.2 + .001, a = (1. - smoothstep(1. - b, 1., abs(vL))) * smoothstep(1., 5., adiante);
-        vec3 c = uCor;
+        vec3 c = corDoTrecho(vS);
         // trecho do radar: âmbar dentro do limite, vermelho acima dele
         float no = smoothstep(uRadar.x - 6., uRadar.x + 6., vS) * (1. - smoothstep(uRadar.y - 1., uRadar.y + 1., vS));
         c = mix(c, mix(vec3(.93, .36, .012), vec3(.88, .035, .03), uRadar.z), no);
@@ -54,19 +67,22 @@ const matNoChao = naRua(false);
 const matNoAlto = naRua(true);
 const matEscondida = naRua(false, true);
 
-const doMapa = (cor: string, borda: string, largura: number) =>
+/** sem `cor`, usa a de cada trecho */
+const doMapa = (cor: string | null, largura: number) =>
   new ShaderMaterial({
-    uniforms: { uPonto, uMapa, uLargura: { value: 2 }, uMinimo: { value: largura }, uCor: { value: new Color(cor) }, uBorda: { value: new Color(borda) }, uS: { value: -1 } },
+    uniforms: { ...trechos, uPonto, uMapa, uLargura: { value: 2 }, uMinimo: { value: largura }, uCor: { value: new Color(cor ?? 0) }, uS: { value: -1 } },
     vertexShader: VERTICE.replace('PUXAR', ''),
     fragmentShader: /* glsl */ `
-      uniform vec3 uCor, uBorda;
+      ${COR_DO_TRECHO}
+      uniform vec3 uCor;
       uniform float uMapa, uS;
       varying float vS, vL;
       void main() {
         if (vS < uS) discard;
         float b = fwidth(vL), a = 1. - smoothstep(1. - b, 1., abs(vL));
         // entra logo no começo da subida: o caminho nunca fica fraco
-        gl_FragColor = vec4(mix(uCor, uBorda, smoothstep(.62, .62 + b, abs(vL))), a * smoothstep(0., .25, uMapa));
+        vec3 c = ${cor ? 'uCor' : 'corDoTrecho(vS)'};
+        gl_FragColor = vec4(mix(c, c * .16, smoothstep(.62, .62 + b, abs(vL))), a * smoothstep(0., .25, uMapa));
         #include <colorspace_fragment>
       }`,
     ...mistura,
@@ -74,8 +90,8 @@ const doMapa = (cor: string, borda: string, largura: number) =>
     depthWrite: false,
     side: DoubleSide,
   });
-const matEscolhida = doMapa('#3b86ff', '#0c2f7a', 4.2);
-const matOutra = doMapa('#8c98ab', '#3d4655', 3.2);
+const matEscolhida = doMapa(null, 4.2);
+const matOutra = doMapa('#8c98ab', 3.2);
 
 /** duas bordas por ponto; `pula` afina a linha, para a vista do alto */
 function tira(r: Rota, pula: number, quais?: (i: number) => boolean): BufferGeometry | null {
@@ -97,6 +113,8 @@ function tira(r: Rota, pula: number, quais?: (i: number) => boolean): BufferGeom
     if (k && (!quais || quais(i))) idx.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2, k * 2 - 1, k * 2 + 1);
   });
   if (!idx.length) return null;
+  // de trás para a frente: onde a viagem passa duas vezes, o trecho de agora é pintado por cima do que vem depois
+  idx.reverse();
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('aLado', new BufferAttribute(lado, 4));
@@ -109,9 +127,14 @@ export class Fitas {
   private naRua: Mesh[] = [];
   private noMapa: Mesh[] = [];
 
-  /** Mostra as rotas; a escolhida vai também para o chão da cidade */
-  mostrar(rotas: Rota[], escolhida: number) {
+  /** Mostra as rotas; a escolhida vai também para o chão da cidade. `feitas`: por quantas paradas a viagem já passou */
+  mostrar(rotas: Rota[], escolhida: number, feitas = 0) {
     this.limpar();
+    const paradas = rotas[escolhida].paradas ?? [];
+    for (let i = 0; i < N; i++) {
+      trechos.uAte.value[i] = paradas[i]?.s ?? 1e9;
+      trechos.uCores.value[i].set(corDoTrecho(feitas + i));
+    }
     rotas.forEach((r, i) => {
       const certa = i === escolhida;
       const g = tira(r, r.s.length > 8000 ? 6 : 3)!;

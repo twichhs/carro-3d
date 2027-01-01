@@ -1,12 +1,13 @@
 /** O carro parado na rua: a busca, os atalhos e o menu. O resto da tela é para girar o City. */
-import { Briefcase, Focus, House, LocateFixed, LocateOff, Menu, Search } from 'lucide-react';
+import { Briefcase, Focus, House, LocateFixed, LocateOff, Menu, Search, SquareParking } from 'lucide-react';
 import { BotaoRedondo, cx } from 'comum/ui.tsx';
-import { abrirJanela, irPara, recentrar, trocarGps, useEstado } from '../estado.ts';
+import { abrirJanela, acharCarro, estacionar, irPara, recentrar, trocarGps, useEstado } from '../estado.ts';
 import { carro } from '../nativo.ts';
 import { CartaoRadar, Velocidade } from './Direcao.tsx';
 
 export function Inicio({ atras }: { atras: boolean }) {
-  const { casa, trabalho } = useEstado((e) => e.prefs);
+  const { casa, trabalho, vaga } = useEstado((e) => e.prefs);
+  const guardando = useEstado((e) => e.guardandoVaga);
   const { rua, radar, kmh } = useEstado((e) => e.painel);
   const gps = useEstado((e) => e.gps);
   const longe = useEstado((e) => e.longeDoCarro);
@@ -34,8 +35,9 @@ export function Inicio({ atras }: { atras: boolean }) {
       </div>
       {andando && <Velocidade />}
       <nav aria-label="Principal" className={cx('so-no-celular grid gap-[0.65em] self-end', !andando && 'landscape:col-span-2 landscape:max-w-[27em]')} style={andando ? { gridArea: 'fim' } : { gridRow: '-2 / -1', gridColumn: '1 / -1' }}>
-        {(casa || trabalho) && (
-          <div className="atalhos flex gap-[0.5em]">
+        {!andando && (
+          <div className="atalhos flex flex-wrap gap-[0.5em]">
+            <Atalho Icone={SquareParking} nome={guardando ? 'Marcando o lugar' : vaga ? 'Achar o carro' : 'Estacionei aqui'} aoTocar={() => (vaga ? acharCarro() : void estacionar())} />
             {casa && <Atalho Icone={House} nome="Casa" aoTocar={() => irPara(casa)} />}
             {trabalho && <Atalho Icone={Briefcase} nome="Trabalho" aoTocar={() => irPara(trabalho)} />}
           </div>

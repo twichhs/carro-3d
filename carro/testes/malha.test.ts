@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Busca, simples } from '../src/rota/busca.ts';
+import { Busca, simples, type Complemento } from '../src/rota/busca.ts';
 import { Calculadora } from '../src/rota/calcular.ts';
 import { Malha } from '../src/rota/malha.ts';
 import { planejar } from '../src/rota/planejar.ts';
@@ -23,7 +23,8 @@ it('na busca, letra dobrada não atrapalha e número romano continua valendo', (
 describe.skipIf(!tem)('mapa de verdade', () => {
   const m = new Malha(ler('grafo.bin'));
   const c = new Calculadora(m);
-  const b = new Busca(ler('busca.bin'), m);
+  const complemento = JSON.parse(readFileSync(new URL('../public/complemento.json', import.meta.url), 'utf8')).lugares as Complemento[];
+  const b = new Busca(ler('busca.bin'), m, complemento);
 
   // [o que se digita, latitude, longitude, folga em metros]
   it.each([
@@ -60,6 +61,27 @@ describe.skipIf(!tem)('mapa de verdade', () => {
     const d = r.map((a) => Math.round(Math.hypot(a.x - alvo.x, a.y - alvo.y)));
     // "ibirapuera" pode ser o parque ou o shopping: basta estar à vista
     expect(Math.min(...d.slice(0, texto === 'ibirapuera' ? 3 : 1)), r.map((a, i) => `${a.nome} [${a.tipo}] ${a.onde}: a ${d[i]} m do certo`).join('\n')).toBeLessThan(folga);
+  });
+
+  it.each(['sacolão de lapa', 'sacolao da lapa', 'hortifruti lapa'])('"%s" acha o sacolão da Lapa', (texto) => {
+    const [a] = b.procurar(texto, masp);
+    expect(a.nome).toBe('Sacolão Municipal da Lapa');
+    expect(a.parecido).toBeUndefined();
+  });
+  it('sem dizer o bairro, vêm os de perto', () => {
+    for (const a of b.procurar('sacolão', masp, 4)) expect(a.dist, a.nome).toBeLessThan(8000);
+  });
+  it('com letra errada ou palavra a mais, mostra o parecido e avisa', () => {
+    const [a] = b.procurar('decatlon morumbi', masp);
+    expect([a.nome, a.parecido]).toEqual(['Decathlon', true]);
+    expect(b.procurar('xyzw qqq', masp)).toEqual([]);
+  });
+  it('número longe dos conhecidos sai como aproximado', () => {
+    expect(b.procurar('estrada do sabao 800', masp, 1)[0].onde).toMatch(/^Número aproximado/);
+    expect(b.procurar('paulista 1578', masp, 1)[0].onde).not.toMatch(/aproximado/);
+  });
+  it('os lugares do complemento ficam ao lado da rua do endereço', () => {
+    for (const l of complemento) expect(m.perto(l.x, l.y, 120).some((p) => simples(m.nomeDe(p.trecho)) === simples(l.rua)), l.nome).toBe(true);
   });
 
   // onde o carro para no fim da rota: a rua certa, e não a dos fundos
